@@ -1490,7 +1490,11 @@ export function GenericCipherPlayground({
         />
 
         {/* Uses, Limitations, Attacks & Algorithms Knowledge Sections */}
-        <GenericTheorySections cipherName={config.name} theory={config.theory} />
+        <GenericTheorySections
+          cipherId={cipherId}
+          cipherName={config.name}
+          theory={config.theory}
+        />
 
         {/* Student Practice Challenges */}
         <section id="challenges" className="scroll-mt-24">

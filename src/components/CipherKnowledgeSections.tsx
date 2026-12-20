@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Wrench,
 } from 'lucide-react';
+import { CipherSecurityRiskSection } from './CipherSecurityRiskSection';
 
 interface AttackRow {
   method: string;
@@ -186,6 +187,12 @@ export function CipherKnowledgeSections() {
             className="px-3 py-1.5 rounded-xl bg-[#F8F9FC] text-slate-700 hover:text-violet-700 hover:bg-violet-50 transition-colors"
           >
             4. Related Algorithms
+          </a>
+          <a
+            href="#risks-idps-safety"
+            className="px-3 py-1.5 rounded-xl bg-violet-50 text-violet-700 hover:bg-violet-100 transition-colors"
+          >
+            5. Risks, IDPS &amp; Safety
           </a>
         </div>
       </div>
@@ -704,6 +711,12 @@ export function CipherKnowledgeSections() {
           </div>
         </div>
       </section>
+
+      {/* Section 5: Security Risks, Risk Management, IDPS & Modern Safety */}
+      <CipherSecurityRiskSection
+        cipherId="double-columnar"
+        cipherName="Double Columnar Transposition"
+      />
     </div>
   );
 }

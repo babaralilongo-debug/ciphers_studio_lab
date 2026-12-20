@@ -10,7 +10,8 @@ import {
   ShieldCheck,
   Wrench,
 } from 'lucide-react';
-import type { CipherTheoryData } from '../types/cipher';
+import type { CipherId, CipherTheoryData } from '../types/cipher';
+import { CipherSecurityRiskSection } from './CipherSecurityRiskSection';
 
 function SecurityToneIndicator({
   tone,
@@ -30,9 +31,11 @@ function SecurityToneIndicator({
 }
 
 export function GenericTheorySections({
+  cipherId,
   cipherName,
   theory,
 }: {
+  cipherId: CipherId;
   cipherName: string;
   theory: CipherTheoryData;
 }) {
@@ -82,6 +85,12 @@ export function GenericTheorySections({
             className="px-3 py-1.5 rounded-xl bg-[#F8F9FC] text-slate-700 hover:text-violet-700 hover:bg-violet-50 transition-colors"
           >
             4. Related Algorithms
+          </a>
+          <a
+            href="#risks-idps-safety"
+            className="px-3 py-1.5 rounded-xl bg-violet-50 text-violet-700 hover:bg-violet-100 transition-colors"
+          >
+            5. Risks, IDPS &amp; Safety
           </a>
         </div>
       </div>
@@ -414,6 +423,9 @@ export function GenericTheorySections({
           </div>
         </div>
       </section>
+
+      {/* Section 5: Security Risks, Risk Management, IDPS & Modern Safety */}
+      <CipherSecurityRiskSection cipherId={cipherId} cipherName={cipherName} />
     </div>
   );
 }
