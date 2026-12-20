@@ -1,0 +1,6 @@
+{
+  "name": "Double Columnar Cipher Lab",
+  "description": "Interactive cryptographic learning workbench for the Double Columnar Transposition Cipher with live matrix visualization, step-by-step playback, and Python code inspection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
