@@ -5,11 +5,15 @@ import {
   ArrowRight,
   ArrowUpRight,
   Binary,
+  Cpu,
+  FileSignature,
   Grid2x2,
+  Grid3x3,
   KeyRound,
   Layers,
   Lock,
   Menu,
+  Radio,
   RefreshCw,
   Shield,
   ShieldAlert,
@@ -20,6 +24,7 @@ import {
 import { ALL_CIPHERS_METADATA } from '../data/cipherContent';
 import type { CipherId, CipherMetadata } from '../types/cipher';
 import { GroupCreditsFooter } from './GroupCreditsFooter';
+import { OfflineDownloadButton } from './OfflineDownloadButton';
 
 interface HomeHubProps {
   onSelectCipher: (id: CipherId) => void;
@@ -31,6 +36,8 @@ function getCipherIcon(id: CipherId) {
       return RefreshCw;
     case 'hill':
       return Grid2x2;
+    case 'playfair':
+      return Grid3x3;
     case 'rail-fence':
       return Activity;
     case 'single-columnar':
@@ -39,8 +46,14 @@ function getCipherIcon(id: CipherId) {
       return Lock;
     case 'otp':
       return Sparkles;
+    case 'vernam':
+      return Radio;
     case 'xor':
       return Binary;
+    case 'des':
+      return Cpu;
+    case 'rsa-signature':
+      return FileSignature;
   }
 }
 
@@ -60,11 +73,19 @@ function getAccentBoxClasses(accent: CipherMetadata['accentColor']): string {
       return 'bg-indigo-50 border-indigo-200 text-indigo-700';
     case 'rose':
       return 'bg-rose-50 border-rose-200 text-rose-700';
+    case 'cyan':
+      return 'bg-cyan-50 border-cyan-200 text-cyan-700';
+    case 'orange':
+      return 'bg-orange-50 border-orange-200 text-orange-700';
+    case 'fuchsia':
+      return 'bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700';
+    case 'slate':
+      return 'bg-slate-100 border-slate-300 text-slate-700';
   }
 }
 
 function getSecurityIcon(id: CipherId) {
-  if (id === 'otp') {
+  if (id === 'otp' || id === 'vernam' || id === 'rsa-signature') {
     return <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />;
   }
   if (id === 'double-columnar') {
@@ -99,7 +120,7 @@ export function HomeHub({ onSelectCipher }: HomeHubProps) {
               href="#directory"
               className="px-3.5 py-2 rounded-xl hover:text-violet-700 hover:bg-violet-50/80 transition-colors whitespace-nowrap shrink-0"
             >
-              All 7 Ciphers
+              All 11 Ciphers
             </a>
             <a
               href="#compare"
@@ -110,6 +131,10 @@ export function HomeHub({ onSelectCipher }: HomeHubProps) {
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <span className="hidden sm:inline-flex">
+              <OfflineDownloadButton variant="header" />
+            </span>
+
             <button
               type="button"
               onClick={() => onSelectCipher('double-columnar')}
@@ -136,7 +161,7 @@ export function HomeHub({ onSelectCipher }: HomeHubProps) {
               onClick={() => setMobileMenuOpen(false)}
               className="block rounded-xl px-3.5 py-2.5 text-base font-medium text-slate-700 hover:bg-[#F4F5F9] hover:text-slate-950"
             >
-              All 7 Ciphers
+              All 11 Ciphers
             </a>
             <a
               href="#compare"
@@ -145,6 +170,7 @@ export function HomeHub({ onSelectCipher }: HomeHubProps) {
             >
               Compare Security
             </a>
+            <OfflineDownloadButton variant="menu" />
             <button
               type="button"
               onClick={() => {
@@ -169,7 +195,7 @@ export function HomeHub({ onSelectCipher }: HomeHubProps) {
             {/* Hero Left */}
             <div className="lg:col-span-7 min-w-0 space-y-5 sm:space-y-6">
               <p className="text-sm font-medium text-violet-700 tracking-wide">
-                Interactive Cryptography Learning Hub · 7 Complete Playgrounds
+                Interactive Cryptography Learning Hub · 11 Complete Playgrounds
               </p>
 
               <h1 className="font-display text-[32px] sm:text-5xl lg:text-[56px] font-bold text-slate-950 tracking-tight leading-[1.12] [text-wrap:balance]">
@@ -201,9 +227,11 @@ export function HomeHub({ onSelectCipher }: HomeHubProps) {
                   href="#compare"
                   className="inline-flex items-center gap-2 rounded-full border border-[#DCE0ED] bg-white px-5 sm:px-6 py-3 text-sm sm:text-base font-semibold text-slate-800 hover:border-violet-300 hover:bg-violet-50/40 transition-colors whitespace-nowrap shrink-0"
                 >
-                  <span>Compare All 7 Ciphers</span>
+                  <span>Compare All 11 Ciphers</span>
                   <ArrowRight className="w-4 h-4 text-slate-500" />
                 </a>
+
+                <OfflineDownloadButton variant="hero" />
               </div>
             </div>
 
@@ -213,7 +241,7 @@ export function HomeHub({ onSelectCipher }: HomeHubProps) {
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#EAEDF6]">
                   <div className="min-w-0">
                     <div className="font-display text-2xl sm:text-4xl font-bold text-slate-950 tabular-nums">
-                      7 Interactive Labs
+                      11 Interactive Labs
                     </div>
                     <div className="text-sm font-medium text-slate-500 mt-1">
                       Unified light UI · Instant switching
@@ -268,7 +296,7 @@ export function HomeHub({ onSelectCipher }: HomeHubProps) {
       </section>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-14 sm:space-y-22">
-        {/* 7-Cipher Interactive Directory */}
+        {/* 11-Cipher Interactive Directory */}
         <section id="directory" className="scroll-mt-24">
           <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
             <h2 className="font-display text-2xl sm:text-4xl font-bold text-slate-950 tracking-tight [text-wrap:balance]">
@@ -357,10 +385,10 @@ export function HomeHub({ onSelectCipher }: HomeHubProps) {
               Quick Reference
             </p>
             <h2 className="font-display text-2xl sm:text-4xl font-bold text-slate-950 tracking-tight [text-wrap:balance]">
-              Compare All 7 Cipher Playgrounds
+              Compare All 11 Cipher Playgrounds
             </h2>
             <p className="mt-2.5 text-base sm:text-lg text-slate-600 leading-relaxed">
-              Review how substitution, linear algebra, permutation, and bitwise XOR ciphers differ in key structure and security.
+              Review how substitution, linear algebra, transposition, bitwise stream, Feistel block, and asymmetric signature schemes differ in key structure and security.
             </p>
           </div>
 
@@ -468,8 +496,9 @@ export function HomeHub({ onSelectCipher }: HomeHubProps) {
               ))}
             </div>
 
-            <div className="text-center sm:text-right">
-              7 Interactive Cryptography Playgrounds
+            <div className="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3 text-center sm:text-right">
+              <OfflineDownloadButton variant="footer" />
+              <span>11 Interactive Cryptography Playgrounds</span>
             </div>
           </div>
 

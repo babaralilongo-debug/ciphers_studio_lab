@@ -956,7 +956,7 @@ export function DoubleColumnarPlayground({ onBackHome }: DoubleColumnarPlaygroun
               <span>Cipher Keys?</span>
             </h2>
             <p className="mt-2 text-base text-slate-600 max-w-xl leading-relaxed">
-              Jump back to the live workbench or return to the Home Hub to explore Caesar, Hill, Rail Fence, Single Columnar, OTP, and XOR ciphers.
+              Jump back to the live workbench or return to the Home Hub to explore Caesar, Hill, Playfair, Rail Fence, Single Columnar, OTP, Vernam, XOR, DES, and RSA Digital Signatures.
             </p>
           </div>
 

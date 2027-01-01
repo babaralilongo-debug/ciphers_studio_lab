@@ -4,10 +4,29 @@ export type CipherId =
   | 'rail-fence'
   | 'caesar'
   | 'hill'
+  | 'playfair'
   | 'otp'
-  | 'xor';
+  | 'vernam'
+  | 'xor'
+  | 'des'
+  | 'rsa-signature';
 
 export type CipherMode = 'encrypt' | 'decrypt';
+
+export type HillMatrix2x2 = [number, number, number, number];
+export type HillMatrix3x3 = [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+];
+export type HillMatrix = HillMatrix2x2 | HillMatrix3x3;
+export type HillMatrixSize = 2 | 3;
 
 export interface CipherMetadata {
   id: CipherId;
@@ -17,7 +36,18 @@ export interface CipherMetadata {
   keySummary: string;
   securityBadge: string;
   description: string;
-  accentColor: 'violet' | 'amber' | 'emerald' | 'sky' | 'rose' | 'indigo' | 'teal';
+  accentColor:
+    | 'violet'
+    | 'amber'
+    | 'emerald'
+    | 'sky'
+    | 'rose'
+    | 'indigo'
+    | 'teal'
+    | 'cyan'
+    | 'orange'
+    | 'fuchsia'
+    | 'slate';
 }
 
 export interface CipherPreset {
@@ -27,9 +57,13 @@ export interface CipherPreset {
   text: string;
   shift?: number;
   rails?: number;
-  hillMatrix?: [number, number, number, number];
+  hillMatrix?: HillMatrix;
   key1?: string;
   padChar?: string;
+  rsaP?: number;
+  rsaQ?: number;
+  rsaE?: number;
+  signatureInput?: string;
 }
 
 export interface CipherTheoryData {
@@ -70,8 +104,12 @@ export interface CipherChallenge {
   inputText: string;
   shift?: number;
   rails?: number;
-  hillMatrix?: [number, number, number, number];
+  hillMatrix?: HillMatrix;
   key1?: string;
   padChar?: string;
+  rsaP?: number;
+  rsaQ?: number;
+  rsaE?: number;
+  signatureInput?: string;
   hint: string;
 }

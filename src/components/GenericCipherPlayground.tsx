@@ -35,6 +35,19 @@ import {
   runXorCipher,
 } from '../utils/otherCiphers';
 import {
+  generateRandomVernamKey,
+  runDesCipher,
+  runPlayfairCipher,
+  runRsaSignature,
+  runVernamCipher,
+} from '../utils/advancedCiphers';
+import {
+  DesVisualizer,
+  PlayfairVisualizer,
+  RsaSignatureVisualizer,
+  VernamVisualizer,
+} from './AdvancedVisualStages';
+import {
   CaesarVisualizer,
   HillVisualizer,
   OtpVisualizer,
@@ -77,6 +90,21 @@ function computeChallengeExpected(
       return runOtpCipher(ch.mode, ch.inputText, ch.key1 ?? '').outputText;
     case 'xor':
       return runXorCipher(ch.mode, ch.inputText, ch.key1 ?? 'K').outputText;
+    case 'playfair':
+      return runPlayfairCipher(ch.mode, ch.inputText, ch.key1 ?? 'MONARCHY').outputText;
+    case 'vernam':
+      return runVernamCipher(ch.mode, ch.inputText, ch.key1 ?? '').outputText;
+    case 'des':
+      return runDesCipher(ch.mode, ch.inputText, ch.key1 ?? '133457799BBCDFF1').outputText;
+    case 'rsa-signature':
+      return runRsaSignature(
+        ch.mode,
+        ch.inputText,
+        ch.rsaP ?? 61,
+        ch.rsaQ ?? 53,
+        ch.rsaE ?? 17,
+        ch.signatureInput ?? ''
+      ).outputText;
   }
 }
 
@@ -91,11 +119,63 @@ export function GenericCipherPlayground({
   const [inputText, setInputText] = useState<string>(initialPreset.text);
   const [shift, setShift] = useState<number>(initialPreset.shift ?? 3);
   const [rails, setRails] = useState<number>(initialPreset.rails ?? 3);
-  const [hillMatrix, setHillMatrix] = useState<[number, number, number, number]>(
-    initialPreset.hillMatrix ?? [3, 3, 2, 5]
+  const initialHillMatrix = initialPreset.hillMatrix ?? [3, 3, 2, 5];
+  const [hillSize, setHillSize] = useState<2 | 3>(
+    initialHillMatrix.length === 9 ? 3 : 2
   );
+  const [hillMatrix2, setHillMatrix2] = useState<[number, number, number, number]>(
+    initialHillMatrix.length === 4
+      ? (initialHillMatrix as [number, number, number, number])
+      : [3, 3, 2, 5]
+  );
+  const [hillMatrix3, setHillMatrix3] = useState<
+    [number, number, number, number, number, number, number, number, number]
+  >(
+    initialHillMatrix.length === 9
+      ? (initialHillMatrix as [
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+        ])
+      : [6, 24, 1, 13, 16, 10, 20, 17, 15]
+  );
+  const hillMatrix = hillSize === 3 ? hillMatrix3 : hillMatrix2;
+
+  const setHillMatrix = (next: number[]) => {
+    if (next.length === 9) {
+      setHillSize(3);
+      setHillMatrix3(
+        next as [
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+        ]
+      );
+    } else {
+      setHillSize(2);
+      setHillMatrix2(next as [number, number, number, number]);
+    }
+  };
   const [key1, setKey1] = useState<string>(initialPreset.key1 ?? 'HACK');
   const [padChar, setPadChar] = useState<string>(initialPreset.padChar ?? '_');
+  const [rsaP, setRsaP] = useState<number>(initialPreset.rsaP ?? 61);
+  const [rsaQ, setRsaQ] = useState<number>(initialPreset.rsaQ ?? 53);
+  const [rsaE, setRsaE] = useState<number>(initialPreset.rsaE ?? 17);
+  const [signatureInput, setSignatureInput] = useState<string>(
+    initialPreset.signatureInput ?? ''
+  );
 
   const [copiedOutput, setCopiedOutput] = useState<boolean>(false);
   const [actionFlash, setActionFlash] = useState<string | null>(null);
@@ -142,6 +222,30 @@ export function GenericCipherPlayground({
   const xorTrace = useMemo(
     () => (cipherId === 'xor' ? runXorCipher(mode, inputText, key1) : null),
     [cipherId, mode, inputText, key1]
+  );
+
+  const playfairTrace = useMemo(
+    () =>
+      cipherId === 'playfair' ? runPlayfairCipher(mode, inputText, key1) : null,
+    [cipherId, mode, inputText, key1]
+  );
+
+  const vernamTrace = useMemo(
+    () => (cipherId === 'vernam' ? runVernamCipher(mode, inputText, key1) : null),
+    [cipherId, mode, inputText, key1]
+  );
+
+  const desTrace = useMemo(
+    () => (cipherId === 'des' ? runDesCipher(mode, inputText, key1) : null),
+    [cipherId, mode, inputText, key1]
+  );
+
+  const rsaTrace = useMemo(
+    () =>
+      cipherId === 'rsa-signature'
+        ? runRsaSignature(mode, inputText, rsaP, rsaQ, rsaE, signatureInput)
+        : null,
+    [cipherId, mode, inputText, rsaP, rsaQ, rsaE, signatureInput]
   );
 
   const { isValid, validationMessage, finalOutput, totalSteps } = useMemo(() => {
@@ -200,6 +304,38 @@ export function GenericCipherPlayground({
         totalSteps: xorTrace.steps.length,
       };
     }
+    if (cipherId === 'playfair' && playfairTrace) {
+      return {
+        isValid: playfairTrace.isValid,
+        validationMessage: playfairTrace.validationMessage,
+        finalOutput: playfairTrace.outputText,
+        totalSteps: playfairTrace.steps.length,
+      };
+    }
+    if (cipherId === 'vernam' && vernamTrace) {
+      return {
+        isValid: vernamTrace.isValid,
+        validationMessage: vernamTrace.validationMessage,
+        finalOutput: vernamTrace.outputText,
+        totalSteps: vernamTrace.steps.length,
+      };
+    }
+    if (cipherId === 'des' && desTrace) {
+      return {
+        isValid: desTrace.isValid,
+        validationMessage: desTrace.validationMessage,
+        finalOutput: desTrace.outputText,
+        totalSteps: desTrace.rounds.length,
+      };
+    }
+    if (cipherId === 'rsa-signature' && rsaTrace) {
+      return {
+        isValid: rsaTrace.isValid,
+        validationMessage: rsaTrace.validationMessage,
+        finalOutput: rsaTrace.outputText,
+        totalSteps: rsaTrace.steps.length,
+      };
+    }
     return { isValid: false, validationMessage: null, finalOutput: '', totalSteps: 0 };
   }, [
     cipherId,
@@ -209,6 +345,10 @@ export function GenericCipherPlayground({
     singleColumnarTrace,
     otpTrace,
     xorTrace,
+    playfairTrace,
+    vernamTrace,
+    desTrace,
+    rsaTrace,
     inputText.length,
     key1.length,
   ]);
@@ -244,6 +384,10 @@ export function GenericCipherPlayground({
     if (preset.hillMatrix) setHillMatrix(preset.hillMatrix);
     if (preset.key1 !== undefined) setKey1(preset.key1);
     if (preset.padChar !== undefined) setPadChar(preset.padChar);
+    if (preset.rsaP !== undefined) setRsaP(preset.rsaP);
+    if (preset.rsaQ !== undefined) setRsaQ(preset.rsaQ);
+    if (preset.rsaE !== undefined) setRsaE(preset.rsaE);
+    if (preset.signatureInput !== undefined) setSignatureInput(preset.signatureInput);
     stopPlaybackToOverview();
     if (scrollToBench) {
       document.getElementById('workbench')?.scrollIntoView({ behavior: 'smooth' });
@@ -263,6 +407,21 @@ export function GenericCipherPlayground({
 
   const handleSwapOutputToInput = () => {
     if (!finalOutput) return;
+    if (cipherId === 'rsa-signature') {
+      if (mode === 'encrypt') {
+        setSignatureInput(finalOutput);
+        setMode('decrypt');
+        stopPlaybackToOverview();
+        setActionFlash('Loaded generated signature S for verification');
+        window.setTimeout(() => setActionFlash(null), 2200);
+      } else {
+        setMode('encrypt');
+        stopPlaybackToOverview();
+        setActionFlash('Switched back to Sign Message mode');
+        window.setTimeout(() => setActionFlash(null), 2200);
+      }
+      return;
+    }
     const nextMode: CipherMode = mode === 'encrypt' ? 'decrypt' : 'encrypt';
     setInputText(finalOutput);
     setMode(nextMode);
@@ -308,11 +467,25 @@ export function GenericCipherPlayground({
       if (cipherId === 'hill') {
         return (
           p.hillMatrix &&
+          p.hillMatrix.length === hillMatrix.length &&
           p.hillMatrix.every((v, idx) => v === hillMatrix[idx])
         );
       }
+      if (cipherId === 'rsa-signature') {
+        return p.rsaP === rsaP && p.rsaQ === rsaQ && p.rsaE === rsaE;
+      }
       return p.key1 === key1;
     })?.id ?? null;
+
+  const formatHillMatrix = (m: number[], compact = false): string => {
+    const sep = compact ? ',' : ', ';
+    const n = m.length === 9 ? 3 : 2;
+    const rows = Array.from(
+      { length: n },
+      (_, r) => `[${m.slice(r * n, r * n + n).join(sep)}]`
+    );
+    return `[${rows.join(compact ? ',' : ', ')}]`;
+  };
 
   const liveVariables: LiveVariableRow[] = useMemo(() => {
     if (cipherId === 'caesar' && caesarTrace) {
@@ -335,8 +508,13 @@ export function GenericCipherPlayground({
       return [
         { label: 'mode', value: `"${mode}"`, tone: 'dark' },
         {
+          label: 'matrix_size',
+          value: `${hillSize}×${hillSize}`,
+          tone: 'dark',
+        },
+        {
           label: 'key_matrix',
-          value: `[[${hillMatrix[0]}, ${hillMatrix[1]}], [${hillMatrix[2]}, ${hillMatrix[3]}]]`,
+          value: formatHillMatrix(hillMatrix),
           tone: 'amber',
         },
         {
@@ -347,7 +525,7 @@ export function GenericCipherPlayground({
         {
           label: 'inverse_matrix',
           value: hillTrace.inverseMatrix
-            ? `[[${hillTrace.inverseMatrix[0]}, ${hillTrace.inverseMatrix[1]}], [${hillTrace.inverseMatrix[2]}, ${hillTrace.inverseMatrix[3]}]]`
+            ? formatHillMatrix(hillTrace.inverseMatrix)
             : 'Not invertible',
           tone: 'dark',
         },
@@ -423,6 +601,46 @@ export function GenericCipherPlayground({
         },
       ];
     }
+    if (cipherId === 'playfair' && playfairTrace) {
+      return [
+        { label: 'mode', value: `"${mode}"`, tone: 'dark' },
+        { label: 'keyword', value: JSON.stringify(playfairTrace.keyword), tone: 'amber' },
+        { label: 'prepared_pairs', value: `${playfairTrace.steps.length} digraphs`, tone: 'emerald' },
+        { label: 'output', value: JSON.stringify(playfairTrace.outputText), tone: 'violet' },
+      ];
+    }
+    if (cipherId === 'vernam' && vernamTrace) {
+      return [
+        { label: 'mode', value: `"${mode}"`, tone: 'dark' },
+        {
+          label: 'key_len / req_len',
+          value: `${key1.length} / ${vernamTrace.requiredKeyLength}`,
+          tone: 'amber',
+        },
+        { label: 'key', value: JSON.stringify(key1), tone: 'emerald' },
+        { label: 'output', value: JSON.stringify(vernamTrace.outputText), tone: 'violet' },
+      ];
+    }
+    if (cipherId === 'des' && desTrace) {
+      return [
+        { label: 'mode', value: `"${mode}"`, tone: 'dark' },
+        { label: 'key_hex (64b)', value: desTrace.keyHex || 'Invalid', tone: 'amber' },
+        { label: 'blocks / rounds', value: `${desTrace.blockCount} blk · 16 rnds`, tone: 'emerald' },
+        { label: 'output', value: JSON.stringify(desTrace.outputText), tone: 'violet' },
+      ];
+    }
+    if (cipherId === 'rsa-signature' && rsaTrace) {
+      return [
+        { label: 'mode', value: mode === 'encrypt' ? '"sign"' : '"verify"', tone: 'dark' },
+        { label: 'public_key (e, n)', value: `(${rsaTrace.e}, ${rsaTrace.n ?? '—'})`, tone: 'amber' },
+        { label: 'private_d', value: `${rsaTrace.d ?? '—'}`, tone: 'emerald' },
+        {
+          label: mode === 'encrypt' ? 'signature_S' : 'verdict',
+          value: JSON.stringify(rsaTrace.outputText),
+          tone: 'violet',
+        },
+      ];
+    }
     return [];
   }, [
     cipherId,
@@ -436,18 +654,32 @@ export function GenericCipherPlayground({
     singleColumnarTrace,
     otpTrace,
     xorTrace,
+    playfairTrace,
+    vernamTrace,
+    desTrace,
+    rsaTrace,
   ]);
 
   const headerKeySummary = useMemo(() => {
     if (cipherId === 'caesar') return `Shift: ${((shift % 26) + 26) % 26}`;
     if (cipherId === 'rail-fence') return `Rails: ${rails}`;
     if (cipherId === 'hill') {
-      return `Matrix: [[${hillMatrix[0]},${hillMatrix[1]}],[${hillMatrix[2]},${hillMatrix[3]}]]`;
+      return `Hill ${hillSize}×${hillSize}: ${formatHillMatrix(hillMatrix, true)}`;
     }
-    if (cipherId === 'single-columnar') return `Key: ${key1 || '—'}`;
-    if (cipherId === 'otp') return `Pad: ${key1 ? `${key1.slice(0, 8)}${key1.length > 8 ? '…' : ''}` : '—'}`;
+    if (cipherId === 'single-columnar' || cipherId === 'playfair') {
+      return `Key: ${key1 || '—'}`;
+    }
+    if (cipherId === 'otp' || cipherId === 'vernam') {
+      return `Key: ${key1 ? `${key1.slice(0, 8)}${key1.length > 8 ? '…' : ''}` : '—'}`;
+    }
+    if (cipherId === 'des') {
+      return `DES Key: ${key1 ? `${key1.slice(0, 8)}${key1.length > 8 ? '…' : ''}` : '—'}`;
+    }
+    if (cipherId === 'rsa-signature') {
+      return `RSA (e=${rsaE}, n=${rsaP * rsaQ})`;
+    }
     return `Key: ${key1 || '—'}`;
-  }, [cipherId, shift, rails, hillMatrix, key1]);
+  }, [cipherId, shift, rails, hillMatrix, key1, rsaP, rsaQ, rsaE]);
 
   return (
     <div className="min-h-screen bg-[#F4F5F9] text-slate-900 flex flex-col text-base">
@@ -707,7 +939,7 @@ export function GenericCipherPlayground({
                 }`}
               >
                 <Lock className="w-4 h-4" />
-                <span>Encrypt</span>
+                <span>{cipherId === 'rsa-signature' ? 'Sign Message' : 'Encrypt'}</span>
               </button>
 
               <button
@@ -720,7 +952,7 @@ export function GenericCipherPlayground({
                 }`}
               >
                 <Unlock className="w-4 h-4" />
-                <span>Decrypt</span>
+                <span>{cipherId === 'rsa-signature' ? 'Verify Signature' : 'Decrypt'}</span>
               </button>
 
               <button
@@ -730,7 +962,13 @@ export function GenericCipherPlayground({
                 className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <ArrowLeftRight className="w-4 h-4" />
-                <span>Swap Output ↔ Input</span>
+                <span>
+                  {cipherId === 'rsa-signature'
+                    ? mode === 'encrypt'
+                      ? 'Send Sig to Verify'
+                      : 'Back to Sign Mode'
+                    : 'Swap Output ↔ Input'}
+                </span>
               </button>
             </div>
           </div>
@@ -748,7 +986,11 @@ export function GenericCipherPlayground({
                         htmlFor="generic-cipher-input"
                         className="text-sm font-semibold text-slate-800"
                       >
-                        {mode === 'encrypt' ? 'Plaintext Message' : 'Ciphertext Input'}
+                        {cipherId === 'rsa-signature'
+                          ? 'Message to Sign / Verify'
+                          : mode === 'encrypt'
+                            ? 'Plaintext Message'
+                            : 'Ciphertext Input'}
                       </label>
                       <span className="text-xs font-mono tabular-nums text-slate-500">
                         {inputText.length} chars
@@ -766,11 +1008,15 @@ export function GenericCipherPlayground({
                           stopPlaybackToOverview();
                         }}
                         placeholder={
-                          cipherId === 'xor' && mode === 'decrypt'
+                          (cipherId === 'xor' || cipherId === 'vernam') && mode === 'decrypt'
                             ? 'Enter space-separated hex bytes (e.g. 03 02)...'
-                            : mode === 'encrypt'
-                              ? 'Type plaintext here...'
-                              : 'Paste ciphertext here...'
+                            : cipherId === 'des' && mode === 'decrypt'
+                              ? 'Enter DES hex ciphertext (16+ hex digits)...'
+                              : cipherId === 'rsa-signature'
+                                ? 'Type message to sign or verify...'
+                                : mode === 'encrypt'
+                                  ? 'Type plaintext here...'
+                                  : 'Paste ciphertext here...'
                         }
                         className="w-full bg-transparent px-4 pt-3.5 pb-2 text-base font-mono text-slate-950 placeholder:font-sans placeholder:text-slate-400 focus:outline-none resize-none leading-relaxed"
                       />
@@ -778,10 +1024,16 @@ export function GenericCipherPlayground({
                       <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[#FAFBFD] border-t border-[#ECEFF7]">
                         <span className="text-xs text-slate-500">
                           {cipherId === 'hill'
-                            ? 'A–Z letters used (odd padded with X)'
-                            : cipherId === 'xor' && mode === 'decrypt'
-                              ? 'Accepts uppercase or lowercase hex bytes'
-                              : 'Spaces & symbols preserved'}
+                            ? `A–Z letters used (multiples of ${hillSize}, padded with X)`
+                            : cipherId === 'playfair'
+                              ? 'A–Z letters (I/J merged, X filler)'
+                              : (cipherId === 'xor' || cipherId === 'vernam') && mode === 'decrypt'
+                                ? 'Accepts uppercase or lowercase hex bytes'
+                                : cipherId === 'des' && mode === 'decrypt'
+                                  ? 'Multiples of 16 hex digits (8-byte blocks)'
+                                  : cipherId === 'rsa-signature'
+                                    ? 'Edit 1 char in Verify mode to test tamper detection'
+                                    : 'Spaces & symbols preserved'}
                         </span>
                         <button
                           type="button"
@@ -801,21 +1053,29 @@ export function GenericCipherPlayground({
 
                   {/* Cipher-Specific Key Controls */}
                   <div className="pt-4 border-t border-[#E6E9F4] space-y-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
                         <KeyRound className="w-4 h-4 text-amber-600" />
                         <span>
                           {cipherId === 'caesar'
                             ? 'Alphabet Shift Key'
                             : cipherId === 'hill'
-                              ? '2×2 Invertible Key Matrix'
-                              : cipherId === 'rail-fence'
-                                ? 'Rail Depth Key'
-                                : cipherId === 'single-columnar'
-                                  ? 'Transposition Keyword & Pad'
-                                  : cipherId === 'otp'
-                                    ? 'One-Time Random Pad Key'
-                                    : 'Repeating XOR Key'}
+                              ? `${hillSize}×${hillSize} Invertible Key Matrix`
+                              : cipherId === 'playfair'
+                                ? '5×5 Playfair Keyword'
+                                : cipherId === 'rail-fence'
+                                  ? 'Rail Depth Key'
+                                  : cipherId === 'single-columnar'
+                                    ? 'Transposition Keyword & Pad'
+                                    : cipherId === 'otp'
+                                      ? 'One-Time Random Pad Key'
+                                      : cipherId === 'vernam'
+                                        ? 'Vernam Stream Key (≥ Msg)'
+                                        : cipherId === 'des'
+                                          ? 'DES 64-Bit Key'
+                                          : cipherId === 'rsa-signature'
+                                            ? 'RSA Key Parameters (p, q, e)'
+                                            : 'Repeating XOR Key'}
                         </span>
                       </span>
 
@@ -836,12 +1096,18 @@ export function GenericCipherPlayground({
                         <button
                           type="button"
                           onClick={() => {
-                            setHillMatrix([3, 3, 2, 5]);
+                            if (hillSize === 3) {
+                              setHillMatrix([6, 24, 1, 13, 16, 10, 20, 17, 15]);
+                            } else {
+                              setHillMatrix([3, 3, 2, 5]);
+                            }
                             stopPlaybackToOverview();
                           }}
                           className="text-xs font-semibold text-violet-700 hover:text-violet-900 cursor-pointer"
                         >
-                          Reset Valid [[3,3],[2,5]]
+                          {hillSize === 3
+                            ? 'Reset Valid GYBNQKURP'
+                            : 'Reset Valid [[3,3],[2,5]]'}
                         </button>
                       )}
 
@@ -857,6 +1123,52 @@ export function GenericCipherPlayground({
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
                           <span>Generate Random Pad</span>
+                        </button>
+                      )}
+
+                      {cipherId === 'vernam' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const reqLen =
+                              mode === 'encrypt'
+                                ? inputText.length
+                                : inputText.trim().split(/\s+/).filter(Boolean).length;
+                            setKey1(generateRandomVernamKey(Math.max(1, reqLen)));
+                            stopPlaybackToOverview();
+                          }}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-700 hover:text-violet-900 cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Generate Random Key</span>
+                        </button>
+                      )}
+
+                      {cipherId === 'des' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setKey1('133457799BBCDFF1');
+                            stopPlaybackToOverview();
+                          }}
+                          className="text-xs font-mono font-semibold text-violet-700 hover:text-violet-900 cursor-pointer"
+                        >
+                          Use 133457799BBCDFF1
+                        </button>
+                      )}
+
+                      {cipherId === 'rsa-signature' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRsaP(61);
+                            setRsaQ(53);
+                            setRsaE(17);
+                            stopPlaybackToOverview();
+                          }}
+                          className="text-xs font-mono font-semibold text-violet-700 hover:text-violet-900 cursor-pointer"
+                        >
+                          Reset (61, 53, 17)
                         </button>
                       )}
                     </div>
@@ -931,35 +1243,77 @@ export function GenericCipherPlayground({
                       </div>
                     )}
 
-                    {/* HILL 2x2 MATRIX CONTROLS */}
+                    {/* HILL 2x2 / 3x3 MATRIX CONTROLS */}
                     {cipherId === 'hill' && (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-2 gap-3 max-w-[220px]">
-                          {(['a (row 1, col 1)', 'b (row 1, col 2)', 'c (row 2, col 1)', 'd (row 2, col 2)'] as const).map(
-                            (label, idx) => (
-                              <div key={label}>
-                                <label className="block text-[11px] font-mono text-slate-500 mb-1">
-                                  {label}
-                                </label>
-                                <input
-                                  type="number"
-                                  value={hillMatrix[idx]}
-                                  onChange={(e) => {
-                                    const next = [...hillMatrix] as [
-                                      number,
-                                      number,
-                                      number,
-                                      number,
-                                    ];
-                                    next[idx] = Number(e.target.value);
-                                    setHillMatrix(next);
-                                    stopPlaybackToOverview();
-                                  }}
-                                  className="w-full text-center rounded-xl border-[1.5px] border-amber-300 bg-white px-3 py-2 text-base font-mono font-bold text-slate-950 focus:outline-none focus:border-amber-500"
-                                />
-                              </div>
-                            )
-                          )}
+                      <div className="space-y-3.5">
+                        {/* Dimension Switcher */}
+                        <div className="inline-flex rounded-xl border border-[#DCE0ED] bg-[#F4F5F9] p-1 gap-1">
+                          {([2, 3] as const).map((size) => {
+                            const active = hillSize === size;
+                            return (
+                              <button
+                                key={size}
+                                type="button"
+                                onClick={() => {
+                                  setHillSize(size);
+                                  stopPlaybackToOverview();
+                                }}
+                                className={`rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                                  active
+                                    ? 'bg-white text-violet-700 shadow-2xs border border-[#E2E5F0]'
+                                    : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                {size}×{size} Matrix
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div
+                          className={
+                            hillSize === 3
+                              ? 'grid grid-cols-3 gap-2.5 max-w-[270px]'
+                              : 'grid grid-cols-2 gap-3 max-w-[220px]'
+                          }
+                        >
+                          {(hillSize === 3
+                            ? ([
+                                'r1 c1',
+                                'r1 c2',
+                                'r1 c3',
+                                'r2 c1',
+                                'r2 c2',
+                                'r2 c3',
+                                'r3 c1',
+                                'r3 c2',
+                                'r3 c3',
+                              ] as const)
+                            : ([
+                                'a (r1, c1)',
+                                'b (r1, c2)',
+                                'c (r2, c1)',
+                                'd (r2, c2)',
+                              ] as const)
+                          ).map((label, idx) => (
+                            <div key={`${hillSize}-${label}`}>
+                              <label className="block text-[11px] font-mono text-slate-500 mb-1 text-center">
+                                {label}
+                              </label>
+                              <input
+                                type="number"
+                                aria-label={`Hill matrix ${label}`}
+                                value={hillMatrix[idx]}
+                                onChange={(e) => {
+                                  const next = [...hillMatrix];
+                                  next[idx] = Number(e.target.value);
+                                  setHillMatrix(next);
+                                  stopPlaybackToOverview();
+                                }}
+                                className="w-full text-center rounded-xl border-[1.5px] border-amber-300 bg-white px-2.5 py-2 text-base font-mono font-bold text-slate-950 focus:outline-none focus:border-amber-500 tabular-nums"
+                              />
+                            </div>
+                          ))}
                         </div>
 
                         {hillTrace && (
@@ -971,8 +1325,8 @@ export function GenericCipherPlayground({
                             }`}
                           >
                             {hillTrace.isInvertible
-                              ? `Valid Key · det(K) mod 26 = ${hillTrace.determinantMod26} · det⁻¹ = ${hillTrace.detInverseMod26}`
-                              : `Invalid Key · det(K) mod 26 = ${hillTrace.determinantMod26} (not coprime to 26)`}
+                              ? `Valid ${hillSize}×${hillSize} Key · det(K) mod 26 = ${hillTrace.determinantMod26} · det⁻¹ = ${hillTrace.detInverseMod26}`
+                              : `Invalid ${hillSize}×${hillSize} Key · det(K) mod 26 = ${hillTrace.determinantMod26} (not coprime to 26)`}
                           </div>
                         )}
                       </div>
@@ -1081,6 +1435,158 @@ export function GenericCipherPlayground({
                         </div>
                       </div>
                     )}
+
+                    {/* PLAYFAIR CONTROLS */}
+                    {cipherId === 'playfair' && (
+                      <div className="space-y-2.5">
+                        <input
+                          type="text"
+                          value={key1}
+                          onChange={(e) => {
+                            setKey1(e.target.value.toUpperCase());
+                            stopPlaybackToOverview();
+                          }}
+                          placeholder="e.g. MONARCHY"
+                          className="w-full rounded-xl border-[1.5px] border-cyan-300 bg-white px-3.5 py-2.5 text-base font-mono uppercase font-semibold text-slate-950 focus:outline-none focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10"
+                        />
+                        <div className="text-xs font-mono text-slate-500">
+                          I and J share one cell · Repeated pairs split with X
+                        </div>
+                      </div>
+                    )}
+
+                    {/* VERNAM CONTROLS */}
+                    {cipherId === 'vernam' && (
+                      <div className="space-y-2.5">
+                        <input
+                          type="text"
+                          value={key1}
+                          onChange={(e) => {
+                            setKey1(e.target.value);
+                            stopPlaybackToOverview();
+                          }}
+                          placeholder="Enter non-repeating key (len >= message)"
+                          className="w-full rounded-xl border-[1.5px] border-orange-300 bg-white px-3.5 py-2.5 text-base font-mono font-semibold text-slate-950 focus:outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-500/10"
+                        />
+                        {vernamTrace && (
+                          <div className="flex items-center justify-between text-xs font-mono">
+                            <span
+                              className={
+                                key1.length >= vernamTrace.requiredKeyLength
+                                  ? 'text-emerald-700 font-semibold'
+                                  : 'text-rose-600 font-semibold'
+                              }
+                            >
+                              Key bytes: {key1.length} / {vernamTrace.requiredKeyLength} required
+                            </span>
+                            <span className="text-slate-500">1:1 keystream</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* DES CONTROLS */}
+                    {cipherId === 'des' && (
+                      <div className="space-y-2.5">
+                        <input
+                          type="text"
+                          value={key1}
+                          onChange={(e) => {
+                            setKey1(e.target.value);
+                            stopPlaybackToOverview();
+                          }}
+                          placeholder="8 ASCII chars or 16 hex digits"
+                          className="w-full rounded-xl border-[1.5px] border-fuchsia-300 bg-white px-3.5 py-2.5 text-base font-mono font-semibold text-slate-950 focus:outline-none focus:border-fuchsia-500 focus:ring-4 focus:ring-fuchsia-500/10"
+                        />
+                        {desTrace && (
+                          <div
+                            className={`rounded-xl px-3.5 py-2 text-xs font-mono break-all ${
+                              desTrace.isValid || desTrace.keyHex
+                                ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                                : 'bg-rose-50 border border-rose-200 text-rose-700'
+                            }`}
+                          >
+                            {desTrace.keyHex
+                              ? `64-bit Key Hex: ${desTrace.keyHex} (56 effective bits)`
+                              : 'Enter 8 ASCII chars (e.g. SECRETKY) or 16 hex digits'}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* RSA DIGITAL SIGNATURE CONTROLS */}
+                    {cipherId === 'rsa-signature' && (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-3 gap-2.5">
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-500 mb-1">
+                              Prime p
+                            </label>
+                            <input
+                              type="number"
+                              value={rsaP}
+                              onChange={(e) => {
+                                setRsaP(Number(e.target.value));
+                                stopPlaybackToOverview();
+                              }}
+                              className="w-full text-center rounded-xl border-[1.5px] border-amber-300 bg-white px-2 py-2 text-sm font-mono font-bold text-slate-950 focus:outline-none focus:border-amber-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-500 mb-1">
+                              Prime q
+                            </label>
+                            <input
+                              type="number"
+                              value={rsaQ}
+                              onChange={(e) => {
+                                setRsaQ(Number(e.target.value));
+                                stopPlaybackToOverview();
+                              }}
+                              className="w-full text-center rounded-xl border-[1.5px] border-amber-300 bg-white px-2 py-2 text-sm font-mono font-bold text-slate-950 focus:outline-none focus:border-amber-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-500 mb-1">
+                              Exp e
+                            </label>
+                            <input
+                              type="number"
+                              value={rsaE}
+                              onChange={(e) => {
+                                setRsaE(Number(e.target.value));
+                                stopPlaybackToOverview();
+                              }}
+                              className="w-full text-center rounded-xl border-[1.5px] border-violet-300 bg-white px-2 py-2 text-sm font-mono font-bold text-slate-950 focus:outline-none focus:border-violet-500"
+                            />
+                          </div>
+                        </div>
+
+                        {mode === 'decrypt' && (
+                          <div>
+                            <label className="block text-xs font-semibold text-emerald-800 mb-1">
+                              Signature S to Verify
+                            </label>
+                            <input
+                              type="text"
+                              value={signatureInput}
+                              onChange={(e) => {
+                                setSignatureInput(e.target.value);
+                                stopPlaybackToOverview();
+                              }}
+                              placeholder="Enter numeric signature S (e.g. 1278)"
+                              className="w-full rounded-xl border-[1.5px] border-emerald-300 bg-white px-3.5 py-2 text-base font-mono font-bold text-slate-950 focus:outline-none focus:border-emerald-500"
+                            />
+                          </div>
+                        )}
+
+                        {rsaTrace && rsaTrace.n !== null && rsaTrace.d !== null && (
+                          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-mono text-emerald-800">
+                            n = {rsaTrace.n} · φ(n) = {rsaTrace.phi} · d = {rsaTrace.d}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Primary Action CTA */}
@@ -1094,9 +1600,13 @@ export function GenericCipherPlayground({
                         : 'bg-emerald-600 hover:bg-emerald-700'
                     }`}
                   >
-                    {mode === 'encrypt'
-                      ? 'Encrypt & Animate Steps'
-                      : 'Decrypt & Animate Steps'}
+                    {cipherId === 'rsa-signature'
+                      ? mode === 'encrypt'
+                        ? 'Sign Message & Animate Steps'
+                        : 'Verify Signature & Animate Steps'
+                      : mode === 'encrypt'
+                        ? 'Encrypt & Animate Steps'
+                        : 'Decrypt & Animate Steps'}
                   </button>
                 </div>
 
@@ -1105,12 +1615,22 @@ export function GenericCipherPlayground({
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <h3 className="font-display text-lg font-semibold text-slate-950">
-                        {mode === 'encrypt' ? 'Encrypted Ciphertext' : 'Decrypted Plaintext'}
+                        {cipherId === 'rsa-signature'
+                          ? mode === 'encrypt'
+                            ? 'Generated RSA Signature (S)'
+                            : 'Verification Result'
+                          : mode === 'encrypt'
+                            ? 'Encrypted Ciphertext'
+                            : 'Decrypted Plaintext'}
                       </h3>
                       <p className="text-sm text-slate-500 mt-0.5">
-                        {cipherId === 'xor' && mode === 'encrypt'
+                        {(cipherId === 'xor' || cipherId === 'vernam' || cipherId === 'des') && mode === 'encrypt'
                           ? 'Space-separated uppercase hexadecimal bytes'
-                          : 'Exact computed result'}
+                          : cipherId === 'rsa-signature'
+                            ? mode === 'encrypt'
+                              ? 'S = H(m)^d mod n'
+                              : 'Checks S^e mod n == H(m) mod n'
+                            : 'Exact computed result'}
                       </p>
                     </div>
 
@@ -1144,17 +1664,28 @@ export function GenericCipherPlayground({
                         <div className="text-xs font-mono text-slate-500">
                           Exact Output ({finalOutput.length} chars)
                         </div>
-                        <div className="font-mono text-lg sm:text-xl font-semibold text-slate-950 whitespace-pre-wrap break-all select-all leading-relaxed">
+                        <div
+                          className={`font-mono text-lg sm:text-xl font-semibold whitespace-pre-wrap break-all select-all leading-relaxed ${
+                            cipherId === 'rsa-signature' && mode === 'decrypt'
+                              ? finalOutput === 'VALID'
+                                ? 'text-emerald-700'
+                                : 'text-rose-700'
+                              : 'text-slate-950'
+                          }`}
+                        >
                           {finalOutput}
                         </div>
-                        {cipherId !== 'xor' && (
-                          <div className="pt-2.5 border-t border-[#EAEDF6] text-sm font-mono text-slate-600 break-all">
-                            Spaces shown (⎵):{' '}
-                            <span className="text-violet-700 font-semibold">
-                              {finalOutput.replace(/ /g, '⎵')}
-                            </span>
-                          </div>
-                        )}
+                        {cipherId !== 'xor' &&
+                          cipherId !== 'vernam' &&
+                          cipherId !== 'des' &&
+                          cipherId !== 'rsa-signature' && (
+                            <div className="pt-2.5 border-t border-[#EAEDF6] text-sm font-mono text-slate-600 break-all">
+                              Spaces shown (⎵):{' '}
+                              <span className="text-violet-700 font-semibold">
+                                {finalOutput.replace(/ /g, '⎵')}
+                              </span>
+                            </div>
+                          )}
                       </div>
 
                       <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
@@ -1166,9 +1697,13 @@ export function GenericCipherPlayground({
                         >
                           <ArrowLeftRight className="w-4 h-4" />
                           <span>
-                            {mode === 'encrypt'
-                              ? 'Send to Input & Decrypt'
-                              : 'Send to Input & Encrypt'}
+                            {cipherId === 'rsa-signature'
+                              ? mode === 'encrypt'
+                                ? 'Send Signature to Verify'
+                                : 'Back to Sign Message'
+                              : mode === 'encrypt'
+                                ? 'Send to Input & Decrypt'
+                                : 'Send to Input & Encrypt'}
                           </span>
                         </button>
                       </div>
@@ -1429,6 +1964,170 @@ export function GenericCipherPlayground({
                     }
                   />
                 )}
+
+                {cipherId === 'playfair' && playfairTrace && (
+                  <PlayfairVisualizer
+                    trace={playfairTrace}
+                    playback={playback}
+                    onPlayToggle={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => {
+                        if (prev.isPlaying) return { ...prev, isPlaying: false };
+                        const startStep =
+                          prev.stepIndex < 0 || prev.stepIndex >= totalSteps - 1
+                            ? 0
+                            : prev.stepIndex;
+                        return { ...prev, isPlaying: true, stepIndex: startStep };
+                      });
+                    }}
+                    onStepForward={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => ({
+                        ...prev,
+                        isPlaying: false,
+                        stepIndex:
+                          prev.stepIndex < 0
+                            ? 0
+                            : Math.min(prev.stepIndex + 1, totalSteps - 1),
+                      }));
+                    }}
+                    onStepBack={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => ({
+                        ...prev,
+                        isPlaying: false,
+                        stepIndex: prev.stepIndex <= 0 ? -1 : prev.stepIndex - 1,
+                      }));
+                    }}
+                    onResetPlayback={stopPlaybackToOverview}
+                    onSpeedChange={(speedMs) =>
+                      setPlayback((prev) => ({ ...prev, speedMs }))
+                    }
+                  />
+                )}
+
+                {cipherId === 'vernam' && vernamTrace && (
+                  <VernamVisualizer
+                    trace={vernamTrace}
+                    playback={playback}
+                    onPlayToggle={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => {
+                        if (prev.isPlaying) return { ...prev, isPlaying: false };
+                        const startStep =
+                          prev.stepIndex < 0 || prev.stepIndex >= totalSteps - 1
+                            ? 0
+                            : prev.stepIndex;
+                        return { ...prev, isPlaying: true, stepIndex: startStep };
+                      });
+                    }}
+                    onStepForward={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => ({
+                        ...prev,
+                        isPlaying: false,
+                        stepIndex:
+                          prev.stepIndex < 0
+                            ? 0
+                            : Math.min(prev.stepIndex + 1, totalSteps - 1),
+                      }));
+                    }}
+                    onStepBack={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => ({
+                        ...prev,
+                        isPlaying: false,
+                        stepIndex: prev.stepIndex <= 0 ? -1 : prev.stepIndex - 1,
+                      }));
+                    }}
+                    onResetPlayback={stopPlaybackToOverview}
+                    onSpeedChange={(speedMs) =>
+                      setPlayback((prev) => ({ ...prev, speedMs }))
+                    }
+                  />
+                )}
+
+                {cipherId === 'des' && desTrace && (
+                  <DesVisualizer
+                    trace={desTrace}
+                    playback={playback}
+                    onPlayToggle={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => {
+                        if (prev.isPlaying) return { ...prev, isPlaying: false };
+                        const startStep =
+                          prev.stepIndex < 0 || prev.stepIndex >= totalSteps - 1
+                            ? 0
+                            : prev.stepIndex;
+                        return { ...prev, isPlaying: true, stepIndex: startStep };
+                      });
+                    }}
+                    onStepForward={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => ({
+                        ...prev,
+                        isPlaying: false,
+                        stepIndex:
+                          prev.stepIndex < 0
+                            ? 0
+                            : Math.min(prev.stepIndex + 1, totalSteps - 1),
+                      }));
+                    }}
+                    onStepBack={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => ({
+                        ...prev,
+                        isPlaying: false,
+                        stepIndex: prev.stepIndex <= 0 ? -1 : prev.stepIndex - 1,
+                      }));
+                    }}
+                    onResetPlayback={stopPlaybackToOverview}
+                    onSpeedChange={(speedMs) =>
+                      setPlayback((prev) => ({ ...prev, speedMs }))
+                    }
+                  />
+                )}
+
+                {cipherId === 'rsa-signature' && rsaTrace && (
+                  <RsaSignatureVisualizer
+                    trace={rsaTrace}
+                    playback={playback}
+                    onPlayToggle={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => {
+                        if (prev.isPlaying) return { ...prev, isPlaying: false };
+                        const startStep =
+                          prev.stepIndex < 0 || prev.stepIndex >= totalSteps - 1
+                            ? 0
+                            : prev.stepIndex;
+                        return { ...prev, isPlaying: true, stepIndex: startStep };
+                      });
+                    }}
+                    onStepForward={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => ({
+                        ...prev,
+                        isPlaying: false,
+                        stepIndex:
+                          prev.stepIndex < 0
+                            ? 0
+                            : Math.min(prev.stepIndex + 1, totalSteps - 1),
+                      }));
+                    }}
+                    onStepBack={() => {
+                      if (!isValid || totalSteps === 0) return;
+                      setPlayback((prev) => ({
+                        ...prev,
+                        isPlaying: false,
+                        stepIndex: prev.stepIndex <= 0 ? -1 : prev.stepIndex - 1,
+                      }));
+                    }}
+                    onResetPlayback={stopPlaybackToOverview}
+                    onSpeedChange={(speedMs) =>
+                      setPlayback((prev) => ({ ...prev, speedMs }))
+                    }
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -1598,6 +2297,11 @@ export function GenericCipherPlayground({
                         if (challenge.hillMatrix) setHillMatrix(challenge.hillMatrix);
                         if (challenge.key1 !== undefined) setKey1(challenge.key1);
                         if (challenge.padChar !== undefined) setPadChar(challenge.padChar);
+                        if (challenge.rsaP !== undefined) setRsaP(challenge.rsaP);
+                        if (challenge.rsaQ !== undefined) setRsaQ(challenge.rsaQ);
+                        if (challenge.rsaE !== undefined) setRsaE(challenge.rsaE);
+                        if (challenge.signatureInput !== undefined)
+                          setSignatureInput(challenge.signatureInput);
                         stopPlaybackToOverview();
                         document
                           .getElementById('workbench')
@@ -1624,7 +2328,7 @@ export function GenericCipherPlayground({
               <span>Cryptography Lab?</span>
             </h2>
             <p className="mt-2 text-base text-slate-600 max-w-xl leading-relaxed">
-              Jump back to the live workbench or return to the Home Hub to compare Caesar, Hill, Rail Fence, Single Columnar, Double Columnar, OTP, and XOR ciphers.
+              Jump back to the live workbench or return to the Home Hub to compare Caesar, Hill, Playfair, Rail Fence, Single Columnar, Double Columnar, OTP, Vernam, XOR, DES, and RSA Digital Signatures.
             </p>
           </div>
 

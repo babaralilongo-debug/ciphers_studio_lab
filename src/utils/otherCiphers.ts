@@ -94,25 +94,27 @@ export function runCaesarCipher(
 }
 
 // ============================================================================
-// 2. HILL CIPHER (2x2 MOD 26)
+// 2. HILL CIPHER (2x2 & 3x3 MOD 26)
 // ============================================================================
 
 export interface HillBlockStep {
   blockIndex: number;
-  inPair: [string, string];
-  inNums: [number, number];
-  outNums: [number, number];
-  outPair: [string, string];
-  wasPadded: boolean;
+  inChars: string[];
+  inNums: number[];
+  rawSums: number[];
+  outNums: number[];
+  outChars: string[];
+  paddedCount: number;
 }
 
 export interface HillTrace {
   mode: CipherMode;
+  matrixSize: 2 | 3;
   rawInput: string;
   cleanedInput: string;
   paddedInput: string;
-  keyMatrix: [number, number, number, number]; // [a, b, c, d]
-  inverseMatrix: [number, number, number, number] | null;
+  keyMatrix: number[]; // length 4 (2x2) or 9 (3x3)
+  inverseMatrix: number[] | null;
   determinant: number;
   determinantMod26: number;
   detInverseMod26: number | null;
@@ -134,112 +136,195 @@ function modInverse26(a: number): number | null {
   return null;
 }
 
+function sanitizeHillMatrix(matrix: number[]): {
+  size: 2 | 3;
+  entries: number[];
+} {
+  const clean = matrix.map((v) => (Number.isFinite(v) ? Math.trunc(v) : 0));
+  if (clean.length === 9) {
+    return { size: 3, entries: clean };
+  }
+  return {
+    size: 2,
+    entries: [clean[0] ?? 0, clean[1] ?? 0, clean[2] ?? 0, clean[3] ?? 0],
+  };
+}
+
+function computeDeterminantAndInverse(
+  entries: number[],
+  size: 2 | 3
+): {
+  determinant: number;
+  determinantMod26: number;
+  detInverseMod26: number | null;
+  inverseMatrix: number[] | null;
+} {
+  if (size === 2) {
+    const [a, b, c, d] = entries;
+    const det = a * d - b * c;
+    const detMod = mod26(det);
+    const detInv = modInverse26(detMod);
+    const inverseMatrix =
+      detInv !== null
+        ? [
+            mod26(detInv * d),
+            mod26(detInv * -b),
+            mod26(detInv * -c),
+            mod26(detInv * a),
+          ]
+        : null;
+    return {
+      determinant: det,
+      determinantMod26: detMod,
+      detInverseMod26: detInv,
+      inverseMatrix,
+    };
+  }
+
+  const [a, b, c, d, e, f, g, h, i] = entries;
+  const det =
+    a * (e * i - f * h) -
+    b * (d * i - f * g) +
+    c * (d * h - e * g);
+  const detMod = mod26(det);
+  const detInv = modInverse26(detMod);
+  if (detInv === null) {
+    return {
+      determinant: det,
+      determinantMod26: detMod,
+      detInverseMod26: null,
+      inverseMatrix: null,
+    };
+  }
+
+  // Adjugate = transpose of cofactor matrix
+  const adjugate = [
+    e * i - f * h,
+    -(b * i - c * h),
+    b * f - c * e,
+    -(d * i - f * g),
+    a * i - c * g,
+    -(a * f - c * d),
+    d * h - e * g,
+    -(a * h - b * g),
+    a * e - b * d,
+  ];
+  const inverseMatrix = adjugate.map((v) => mod26(detInv * v));
+  return {
+    determinant: det,
+    determinantMod26: detMod,
+    detInverseMod26: detInv,
+    inverseMatrix,
+  };
+}
+
 export function runHillCipher(
   mode: CipherMode,
   rawInput: string,
-  matrix: [number, number, number, number]
+  matrix: number[]
 ): HillTrace {
-  const [a, b, c, d] = matrix.map((v) => (Number.isFinite(v) ? Math.trunc(v) : 0)) as [
-    number,
-    number,
-    number,
-    number,
-  ];
-  const det = a * d - b * c;
-  const detMod = mod26(det);
-  const detInv = modInverse26(detMod);
-  const isInvertible = detInv !== null;
-
-  const inverseMatrix: [number, number, number, number] | null =
-    detInv !== null
-      ? [
-          mod26(detInv * d),
-          mod26(detInv * -b),
-          mod26(detInv * -c),
-          mod26(detInv * a),
-        ]
-      : null;
+  const { size, entries } = sanitizeHillMatrix(matrix);
+  const { determinant, determinantMod26, detInverseMod26, inverseMatrix } =
+    computeDeterminantAndInverse(entries, size);
+  const isInvertible = detInverseMod26 !== null && inverseMatrix !== null;
 
   const cleaned = rawInput.toUpperCase().replace(/[^A-Z]/g, '');
-  const padded = cleaned.length % 2 === 1 ? `${cleaned}X` : cleaned;
+  const remainder = cleaned.length % size;
+  const padNeeded = remainder === 0 ? 0 : size - remainder;
+  const padded = cleaned + 'X'.repeat(padNeeded);
 
   if (!isInvertible) {
     return {
       mode,
+      matrixSize: size,
       rawInput,
       cleanedInput: cleaned,
       paddedInput: padded,
-      keyMatrix: [a, b, c, d],
+      keyMatrix: entries,
       inverseMatrix: null,
-      determinant: det,
-      determinantMod26: detMod,
+      determinant,
+      determinantMod26,
       detInverseMod26: null,
       isInvertible: false,
       outputText: '',
       blocks: [],
-      validationMessage: `Matrix determinant mod 26 is ${detMod}, which shares a factor with 26. Choose entries so det(K) mod 26 is coprime to 26 (odd and not 13).`,
+      validationMessage: `Matrix determinant mod 26 is ${determinantMod26}, which shares a factor with 26. Choose entries so det(K) mod 26 is coprime to 26 (odd and not 13).`,
     };
   }
 
   if (cleaned.length === 0) {
     return {
       mode,
+      matrixSize: size,
       rawInput,
       cleanedInput: '',
       paddedInput: '',
-      keyMatrix: [a, b, c, d],
+      keyMatrix: entries,
       inverseMatrix,
-      determinant: det,
-      determinantMod26: detMod,
-      detInverseMod26: detInv,
+      determinant,
+      determinantMod26,
+      detInverseMod26,
       isInvertible: true,
       outputText: '',
       blocks: [],
-      validationMessage: 'Enter alphabetic text (A–Z) to compute 2×2 matrix blocks.',
+      validationMessage: `Enter alphabetic text (A–Z) to compute ${size}×${size} matrix blocks.`,
     };
   }
 
   const activeMatrix =
-    mode === 'encrypt'
-      ? ([mod26(a), mod26(b), mod26(c), mod26(d)] as [number, number, number, number])
-      : inverseMatrix!;
+    mode === 'encrypt' ? entries.map((v) => mod26(v)) : inverseMatrix;
 
   const blocks: HillBlockStep[] = [];
   let outputText = '';
 
-  for (let i = 0; i < padded.length; i += 2) {
-    const ch0 = padded[i];
-    const ch1 = padded[i + 1];
-    const v0 = ch0.charCodeAt(0) - 65;
-    const v1 = ch1.charCodeAt(0) - 65;
+  for (let i = 0; i < padded.length; i += size) {
+    const inChars: string[] = [];
+    const inNums: number[] = [];
+    for (let k = 0; k < size; k++) {
+      const ch = padded[i + k];
+      inChars.push(ch);
+      inNums.push(ch.charCodeAt(0) - 65);
+    }
 
-    const r0 = mod26(activeMatrix[0] * v0 + activeMatrix[1] * v1);
-    const r1 = mod26(activeMatrix[2] * v0 + activeMatrix[3] * v1);
+    const rawSums: number[] = [];
+    const outNums: number[] = [];
+    const outChars: string[] = [];
+    for (let r = 0; r < size; r++) {
+      let sum = 0;
+      for (let c = 0; c < size; c++) {
+        sum += activeMatrix[r * size + c] * inNums[c];
+      }
+      const modVal = mod26(sum);
+      rawSums.push(sum);
+      outNums.push(modVal);
+      outChars.push(String.fromCharCode(65 + modVal));
+    }
 
-    const out0 = String.fromCharCode(65 + r0);
-    const out1 = String.fromCharCode(65 + r1);
-    outputText += out0 + out1;
+    outputText += outChars.join('');
 
+    const isLastBlock = i + size === padded.length;
     blocks.push({
-      blockIndex: i / 2,
-      inPair: [ch0, ch1],
-      inNums: [v0, v1],
-      outNums: [r0, r1],
-      outPair: [out0, out1],
-      wasPadded: cleaned.length % 2 === 1 && i + 1 === padded.length - 1,
+      blockIndex: i / size,
+      inChars,
+      inNums,
+      rawSums,
+      outNums,
+      outChars,
+      paddedCount: isLastBlock ? padNeeded : 0,
     });
   }
 
   return {
     mode,
+    matrixSize: size,
     rawInput,
     cleanedInput: cleaned,
     paddedInput: padded,
-    keyMatrix: [a, b, c, d],
+    keyMatrix: entries,
     inverseMatrix,
-    determinant: det,
-    determinantMod26: detMod,
-    detInverseMod26: detInv,
+    determinant,
+    determinantMod26,
+    detInverseMod26,
     isInvertible: true,
     outputText,
     blocks,

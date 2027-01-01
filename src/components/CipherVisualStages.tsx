@@ -235,7 +235,7 @@ export function CaesarVisualizer({
 }
 
 // ============================================================================
-// 2. HILL CIPHER VISUALIZER (2x2 MOD 26)
+// 2. HILL CIPHER VISUALIZER (2x2 & 3x3 MOD 26)
 // ============================================================================
 
 export function HillVisualizer({
@@ -255,6 +255,8 @@ export function HillVisualizer({
   onResetPlayback: () => void;
   onSpeedChange: (ms: number) => void;
 }) {
+  const n = trace.matrixSize;
+  const blockLabel = n === 3 ? 'Trigraph' : 'Digraph';
   const totalSteps = trace.blocks.length;
   const activeIdx =
     playback.stepIndex >= 0 && playback.stepIndex < totalSteps
@@ -262,15 +264,22 @@ export function HillVisualizer({
       : -1;
 
   const activeMatrix =
-    trace.mode === 'encrypt' ? trace.keyMatrix : trace.inverseMatrix ?? trace.keyMatrix;
+    trace.mode === 'encrypt'
+      ? trace.keyMatrix.map((v) => ((v % 26) + 26) % 26)
+      : trace.inverseMatrix ?? trace.keyMatrix;
 
   const stageTitle = !trace.isInvertible
-    ? 'Key matrix is not invertible mod 26'
+    ? `${n}×${n} key matrix is not invertible mod 26`
     : totalSteps === 0
-      ? 'Enter text to compute 2×2 digraph vectors'
+      ? `Enter text to compute ${n}×${n} ${blockLabel.toLowerCase()} vectors`
       : activeIdx < 0
-        ? `All ${totalSteps} Digraph Vector Blocks`
-        : `Block ${activeIdx + 1} of ${totalSteps} · "${trace.blocks[activeIdx].inPair.join('')}" → "${trace.blocks[activeIdx].outPair.join('')}"`;
+        ? `All ${totalSteps} ${blockLabel} Vector Blocks (${n}×${n})`
+        : `Block ${activeIdx + 1} of ${totalSteps} · "${trace.blocks[activeIdx].inChars.join('')}" → "${trace.blocks[activeIdx].outChars.join('')}"`;
+
+  const matrixGridClass =
+    n === 3
+      ? 'grid grid-cols-3 gap-2 max-w-[208px] font-mono text-base sm:text-lg font-bold text-center'
+      : 'grid grid-cols-2 gap-2 max-w-[140px] font-mono text-lg font-bold text-center';
 
   return (
     <div className="space-y-5">
@@ -290,13 +299,13 @@ export function HillVisualizer({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5">
           <div className="text-sm font-semibold text-amber-800 mb-3">
-            Encryption Key Matrix K
+            Encryption Key Matrix K ({n}×{n})
           </div>
-          <div className="grid grid-cols-2 gap-2 max-w-[140px] font-mono text-lg font-bold text-center">
+          <div className={matrixGridClass}>
             {trace.keyMatrix.map((val, idx) => (
               <div
                 key={idx}
-                className="rounded-xl border border-amber-300 bg-white py-2 text-slate-950"
+                className="rounded-xl border border-amber-300 bg-white py-2 text-slate-950 tabular-nums"
               >
                 {val}
               </div>
@@ -309,15 +318,15 @@ export function HillVisualizer({
 
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
           <div className="text-sm font-semibold text-emerald-800 mb-3">
-            Inverse Matrix K⁻¹ (mod 26)
+            Inverse Matrix K⁻¹ ({n}×{n} mod 26)
           </div>
           {trace.inverseMatrix ? (
             <>
-              <div className="grid grid-cols-2 gap-2 max-w-[140px] font-mono text-lg font-bold text-center">
+              <div className={matrixGridClass}>
                 {trace.inverseMatrix.map((val, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-emerald-300 bg-white py-2 text-slate-950"
+                    className="rounded-xl border border-emerald-300 bg-white py-2 text-slate-950 tabular-nums"
                   >
                     {val}
                   </div>
@@ -335,24 +344,24 @@ export function HillVisualizer({
         </div>
       </div>
 
-      {/* Digraph Vector Multiplication Blocks */}
+      {/* Vector Multiplication Blocks */}
       <div className="rounded-2xl border border-[#E2E5F0] bg-[#F9FAFD] p-4 sm:p-6">
         <h3 className="font-display text-lg font-semibold text-slate-950 mb-4">
-          2×2 Vector Multiplication Trace (mod 26)
+          {n}×{n} Vector Multiplication Trace (mod 26)
         </h3>
         {trace.blocks.length === 0 ? (
           <p className="text-base text-slate-500">
             {trace.validationMessage || 'Enter alphabetic characters to compute matrix blocks.'}
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {trace.blocks.map((blk, idx) => {
               const isCurrent = activeIdx === idx;
               const isDimmed = activeIdx >= 0 && idx > activeIdx;
               return (
                 <div
                   key={blk.blockIndex}
-                  className={`rounded-2xl border p-4 font-mono text-sm transition-all ${
+                  className={`rounded-2xl border p-4 font-mono text-sm transition-all min-w-0 ${
                     isCurrent
                       ? 'border-violet-500 bg-violet-50 shadow-xs'
                       : isDimmed
@@ -360,21 +369,32 @@ export function HillVisualizer({
                         : 'border-[#E2E6F2] bg-white'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
                     <span className="text-xs font-semibold text-slate-500">
-                      Pair #{blk.blockIndex + 1}
+                      {blockLabel} #{blk.blockIndex + 1}
+                      {blk.paddedCount > 0 ? ` · +${blk.paddedCount}X pad` : ''}
                     </span>
                     <span className="text-base font-bold text-violet-700">
-                      {blk.inPair.join('')} → {blk.outPair.join('')}
+                      {blk.inChars.join('')} → {blk.outChars.join('')}
                     </span>
                   </div>
-                  <div className="text-xs sm:text-sm text-slate-700 space-y-1 tabular-nums">
-                    <div>
-                      [{activeMatrix[0]} {activeMatrix[1]}] × [{blk.inNums[0]}] ≡ {blk.outNums[0]} ({blk.outPair[0]})
-                    </div>
-                    <div>
-                      [{activeMatrix[2]} {activeMatrix[3]}] × [{blk.inNums[1]}] ≡ {blk.outNums[1]} ({blk.outPair[1]})
-                    </div>
+                  <div className="text-[11px] sm:text-xs text-slate-500 mb-2 tabular-nums">
+                    Input vector: [{blk.inNums.join(', ')}]ᵀ
+                  </div>
+                  <div className="text-xs sm:text-sm text-slate-700 space-y-1 tabular-nums overflow-x-auto">
+                    {Array.from({ length: n }, (_, r) => {
+                      const rowVals = activeMatrix.slice(r * n, r * n + n);
+                      return (
+                        <div key={r} className="whitespace-nowrap">
+                          [{rowVals.join(' ')}] · [{blk.inNums.join(', ')}] ={' '}
+                          <span className="text-slate-500">{blk.rawSums[r]}</span> ≡{' '}
+                          <span className="font-bold text-slate-950">
+                            {blk.outNums[r]}
+                          </span>{' '}
+                          (<span className="font-bold text-violet-700">{blk.outChars[r]}</span>)
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               );

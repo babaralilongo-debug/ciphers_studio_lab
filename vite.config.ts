@@ -27,6 +27,28 @@ export default defineConfig(() => {
           }
         },
       },
+      {
+        name: 'serve-offline-html-raw',
+        apply: 'serve',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const urlPath = (req.url || '').split('?')[0];
+            if (urlPath === '/Ciphers-Studio-Lab-Offline.html') {
+              const filePath = path.resolve(__dirname, 'public/Ciphers-Studio-Lab-Offline.html');
+              if (fs.existsSync(filePath)) {
+                const content = fs.readFileSync(filePath);
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'text/html; charset=utf-8');
+                res.setHeader('Content-Length', String(content.length));
+                res.setHeader('Cache-Control', 'no-store');
+                res.end(content);
+                return;
+              }
+            }
+            next();
+          });
+        },
+      },
     ],
     resolve: {
       alias: {

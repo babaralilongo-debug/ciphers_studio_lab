@@ -9,11 +9,15 @@ type ActiveView = 'home' | CipherId;
 const VALID_CIPHER_IDS: CipherId[] = [
   'caesar',
   'hill',
+  'playfair',
   'rail-fence',
   'single-columnar',
   'double-columnar',
   'otp',
+  'vernam',
   'xor',
+  'des',
+  'rsa-signature',
 ];
 
 function parseViewFromHash(hash: string): ActiveView | null {

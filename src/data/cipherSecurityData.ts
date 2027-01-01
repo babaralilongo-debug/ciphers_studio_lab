@@ -177,7 +177,7 @@ export const CIPHER_SECURITY_DATA: Record<CipherId, CipherSecurityProfile> = {
     riskRating: 'High Risk',
     riskTone: 'high',
     risksIntro:
-      'Although Hill Cipher hides single-letter frequencies via 2×2 matrix multiplication, its pure linearity makes it completely breakable whenever an attacker knows or guesses even a few plaintext-ciphertext pairs.',
+      'Although Hill Cipher hides single-letter frequencies via 2×2 or 3×3 matrix multiplication, its pure linearity makes it completely breakable whenever an attacker knows or guesses even a few plaintext-ciphertext pairs.',
     risks: [
       {
         title: 'Known-Plaintext Linear Algebra Break',
@@ -937,6 +937,518 @@ export const CIPHER_SECURITY_DATA: Record<CipherId, CipherSecurityProfile> = {
         'Encrypting passwords, files, or API keys with a short repeating key.',
         'Transmitting confidential data without a MAC/authentication tag.',
         'Storing raw XOR binary output in unencoded text fields.',
+      ],
+    },
+  },
+
+  playfair: {
+    riskRating: 'High Risk',
+    riskTone: 'high',
+    risksIntro:
+      'Playfair masks single-letter frequencies by encrypting digraph pairs on a 5×5 grid, yet modern simulated-annealing solvers recover the keyword square and plaintext in seconds from short messages.',
+    risks: [
+      {
+        title: 'Digraph Frequency & Reversal Leakage',
+        severity: 'Critical',
+        detail:
+          'Common 2-letter pairs (TH, HE, ER, IN) dominate English ciphertexts, and symmetric rectangle swaps leak reversed pairs (AB↔BA).',
+      },
+      {
+        title: 'Zero Double-Letter Fingerprinting',
+        severity: 'High',
+        detail:
+          'A Playfair ciphertext can never contain identical adjacent letters inside a pair (AA, LL, EE), exposing the algorithm immediately.',
+      },
+      {
+        title: 'Automated Grid Reconstruction',
+        severity: 'Critical',
+        detail:
+          'Simulated annealing and hill-climbing algorithms swap cells inside a candidate 5×5 matrix and crack typical messages within seconds.',
+      },
+      {
+        title: 'I/J Lossiness & Zero Integrity',
+        severity: 'Medium',
+        detail:
+          'Merging I/J and injecting X fillers introduces ambiguity, while lack of authentication lets attackers alter pairs undetected.',
+      },
+    ],
+    riskManagement: [
+      {
+        control: 'Ban Classical Grids From Production',
+        detail:
+          'Use Playfair strictly in classrooms/puzzles; deploy AES-256-GCM or ChaCha20-Poly1305 for real confidentiality.',
+        standard: 'NIST SP 800-175B',
+      },
+      {
+        control: 'Never Reuse Keyword Squares',
+        detail:
+          'In educational labs, rotate keywords across messages and eliminate repeated standard headers or greetings.',
+        standard: 'Key Hygiene Policy',
+      },
+      {
+        control: 'Add Modern Authentication in Real Apps',
+        detail:
+          'Protect real messages with AEAD tags so modified blocks are rejected before parsing.',
+        standard: 'OWASP ASVS',
+      },
+      {
+        control: 'Secure Code Review Checks',
+        detail:
+          'Detect custom 5×5 matrix substitution routines during SAST/code review so obfuscation is never mistaken for encryption.',
+        standard: 'CWE-327 Mitigation',
+      },
+    ],
+    idps: {
+      overview:
+        'Enterprise IDPS systems treat Playfair-encoded traffic as weak obfuscation, flagging alphabetic-only even-length payloads lacking double-letter pairs on unencrypted channels.',
+      detection: [
+        'Statistical IDS/DLP checks notice even-length uppercase alphabetic blocks with zero doubled digraphs (classic Playfair signature).',
+        'Repository scanners alert on custom 5×5 matrix builders replacing approved cryptographic libraries.',
+        'SIEM anomalies flag repeated uppercase-only custom messages bypassing TLS.',
+      ],
+      prevention: [
+        'Network IPS mandates TLS 1.3 and drops unapproved plaintext/obfuscated protocols carrying corporate records.',
+        'DLP egress filters quarantine suspicious encoded attachments or emails violating data-protection policies.',
+        'CI/CD policy gates block deployment of legacy/classical substitution ciphers.',
+      ],
+      alertPattern:
+        'DLP/IDS Rule: Uppercase A–Z even-length stream + 0% doubled digraphs + missing J characters -> flag possible Playfair obfuscation.',
+    },
+    usageSummary: {
+      usage: [
+        'Keyword-generated 5×5 grid cipher transforming 2-letter pairs (digraphs).',
+        'Classic bridge between single-letter substitution and modern block ciphers.',
+      ],
+      applications: [
+        'Historical Boer War, WWI, and WWII tactical field communications.',
+        'Cryptography courses, puzzle hunts, and CTF competitions.',
+      ],
+      limitations: [
+        'Cracked quickly by digraph statistics and simulated annealing solvers.',
+        'Ambiguous I/J merging, X-padding distortion, and zero integrity protection.',
+      ],
+    },
+    modernStatus: {
+      statusLabel: 'No — Historical & Educational',
+      statusTone: 'none',
+      verdict:
+        'Playfair Cipher is NOT used in modern security standards and is NOT part of modern cryptographic algorithms, though its idea of grouping symbols into blocks conceptually foreshadowed modern block ciphers.',
+      descendants: [
+        {
+          name: 'Two-Square / Four-Square Ciphers',
+          relation:
+            'Classical multi-grid upgrades aiming to reduce Playfair symmetry—still obsolete today.',
+        },
+        {
+          name: 'Hill Cipher (Polygraphic Math)',
+          relation:
+            'Replaced visual 5×5 pair lookups with algebraic matrix multiplication over mod 26.',
+        },
+        {
+          name: 'AES-128 / 256 Block Ciphers',
+          relation:
+            'Modern block ciphers operate on 128-bit binary blocks across many non-linear rounds.',
+        },
+      ],
+    },
+    safety: {
+      verdict: 'Unsafe Against Modern Solvers',
+      tone: 'unsafe',
+      summary:
+        'Playfair slows down casual human readers far more than Caesar, yet modern scripts crack the 5×5 key square in seconds. Use it solely for learning and puzzles.',
+      safeFor: [
+        'Teaching digraph substitution and multi-symbol block concepts.',
+        'Historical military cryptography studies and CTF challenges.',
+        'Recreational word puzzles and escape rooms.',
+      ],
+      unsafeFor: [
+        'Passwords, API keys, or personal/financial records.',
+        'Corporate communications or regulatory workloads.',
+        'Long messages where digraph patterns accumulate rapidly.',
+      ],
+    },
+  },
+
+  vernam: {
+    riskRating: 'Low Risk (Strict Rules) / Critical (If Reused)',
+    riskTone: 'conditional',
+    risksIntro:
+      'A true non-repeating Vernam cipher with a truly random key at least as long as the message offers perfect secrecy—yet reusing keys, recycling key tapes, or using predictable PRNGs breaks it catastrophically.',
+    risks: [
+      {
+        title: 'Two-Time Pad Key Reuse',
+        severity: 'Critical',
+        detail:
+          'Using the same Vernam key on two messages exposes C1 ⊕ C2 = P1 ⊕ P2, letting attackers crib-drag both plaintexts instantly.',
+      },
+      {
+        title: 'Predictable / Non-Random Key Generation',
+        severity: 'Critical',
+        detail:
+          'If keys come from weak PRNGs or repeating words instead of true entropy/CSPRNG, the perfect-secrecy guarantee vanishes completely.',
+      },
+      {
+        title: 'Malleability & Bit-Flipping',
+        severity: 'High',
+        detail:
+          'Pure XOR stream mixing provides no authentication: flipping a ciphertext bit flips the identical plaintext bit undetected.',
+      },
+      {
+        title: '1:1 Key Distribution Exposure',
+        severity: 'High',
+        detail:
+          'Delivering and storing random keys as large as every message creates severe physical and operational theft risks.',
+      },
+    ],
+    riskManagement: [
+      {
+        control: 'Generate Keys With CSPRNG / TRNG Only',
+        detail:
+          'Use OS CSPRNG (crypto.getRandomValues / secrets) or hardware TRNGs—never weak pseudo-random formulas or human words.',
+        standard: 'NIST SP 800-90A/B',
+      },
+      {
+        control: 'Atomic Single-Use Tracking & Zeroization',
+        detail:
+          'Enforce strict key-offset consumption tracking and overwrite/destroy used key bytes immediately.',
+        standard: 'One-Time Key Lifecycle',
+      },
+      {
+        control: 'Attach Authentication (MAC / AEAD)',
+        detail:
+          'Pair Vernam streams with one-time MACs (Wegman-Carter) or migrate to ChaCha20-Poly1305 / AES-GCM.',
+        standard: 'RFC 8439',
+      },
+      {
+        control: 'Safe Hex/Base64 Serialization',
+        detail:
+          'Always encode raw XOR byte streams as hex or Base64 to avoid null-byte truncation.',
+        standard: 'Safe Transport Encoding',
+      },
+    ],
+    idps: {
+      overview:
+        'Because properly implemented random Vernam ciphertext looks statistically indistinguishable from noise, IDPS focuses on detecting key-reuse errors, protecting key stores, and flagging unauthenticated binary anomalies.',
+      detection: [
+        'KMS/SIEM rules alert immediately if any Vernam key ID or byte range is read or applied twice.',
+        'FIM and EDR monitors alert on unauthorized file copies or memory dumps of stored pad/key files.',
+        'IDS flags unexpected unframed raw-binary egress streams outside approved TLS 1.3 channels.',
+      ],
+      prevention: [
+        'Hardware vaults (HSMs) block key export and enforce forward-only single-use counters.',
+        'MAC verification at the gateway drops tampered ciphertext packets prior to decryption.',
+        'Strict egress firewall policies restrict custom raw-stream protocols.',
+      ],
+      alertPattern:
+        'KMS/SIEM Rule: key_stream_id reused OR offset_end <= last_consumed_offset -> CRITICAL alert & revoke key material.',
+    },
+    usageSummary: {
+      usage: [
+        'Bitwise XOR stream cipher requiring a non-repeating key ≥ message length.',
+        'Direct electronic predecessor to the modern One-Time Pad.',
+      ],
+      applications: [
+        'Historic AT&T teleprinter security and high-classification links.',
+        'Conceptual blueprint for modern stream ciphers and QKD-backed encryption.',
+      ],
+      limitations: [
+        'Impractical 1:1 key shipping for everyday internet/cloud scale.',
+        'Zero built-in tamper detection unless paired with a separate MAC.',
+      ],
+    },
+    modernStatus: {
+      statusLabel: 'Yes — Blueprint of Stream Ciphers',
+      statusTone: 'active',
+      verdict:
+        'Raw 1:1 Vernam pads are rare outside ultra-sensitive/QKD niches, BUT its exact bitwise XOR-with-keystream model is actively used inside ChaCha20, AES-CTR, and AES-GCM powering HTTPS worldwide.',
+      descendants: [
+        {
+          name: 'ChaCha20-Poly1305 & AES-CTR/GCM',
+          relation:
+            'Replace massive shipped keys with a 256-bit key + unique nonce generating an unguessable stream XORed with plaintext.',
+        },
+        {
+          name: 'Quantum Key Distribution (QKD) + Vernam',
+          relation:
+            'Distributes truly random optical keys over fiber/satellite links combined directly via Vernam XOR.',
+        },
+        {
+          name: 'Blinding & Secret Sharing',
+          relation:
+            'Hardware masking and threshold schemes XOR secrets with fresh random pads.',
+        },
+      ],
+    },
+    safety: {
+      verdict: 'Safe ONLY With True Random, Unreused Keys',
+      tone: 'conditional',
+      summary:
+        'True non-repeating random Vernam encryption is mathematically unbreakable—even against quantum computers. Any shortcut (reused keys, short keys, or weak PRNGs) turns it completely unsafe.',
+      safeFor: [
+        'Teaching bitwise XOR streams and key-reuse pitfalls.',
+        'Specialized air-gapped or QKD-backed ultra-sensitive links.',
+        'Modern AEAD stream modes (ChaCha20-Poly1305, AES-GCM).',
+      ],
+      unsafeFor: [
+        'Scalable web/mobile apps requiring manual 1:1 key delivery.',
+        'Any system lacking CSPRNG/TRNG entropy or single-use tracking.',
+        'Unauthenticated messages vulnerable to bit-flipping.',
+      ],
+    },
+  },
+
+  des: {
+    riskRating: 'Critical Risk (Deprecated)',
+    riskTone: 'critical',
+    risksIntro:
+      'Although DES pioneered modern Feistel block-cipher engineering, its 56-bit effective key and 64-bit block size are completely broken against modern hardware—it is formally retired by NIST, PCI-DSS, and TLS 1.3.',
+    risks: [
+      {
+        title: '56-Bit Exhaustive Brute-Force Break',
+        severity: 'Critical',
+        detail:
+          'Modern GPU clusters and FPGAs search the 2⁵⁶ keyspace rapidly, making single DES trivial for motivated attackers.',
+      },
+      {
+        title: 'Sweet32 64-Bit Block Collisions',
+        severity: 'Critical',
+        detail:
+          'Encrypting ~32 GB under the same key exposes birthday-bound block collisions revealing plaintext structure.',
+      },
+      {
+        title: 'Weak Keys & ECB Pattern Leakage',
+        severity: 'High',
+        detail:
+          'All-zero/all-one symmetric keys cause self-inverse subkeys, and ECB mode leaves identical plaintext blocks visible.',
+      },
+      {
+        title: 'Regulatory Non-Compliance',
+        severity: 'High',
+        detail:
+          'Using DES or even 3DES in payment, healthcare, or federal systems triggers audit failures (NIST SP 800-131A, PCI-DSS).',
+      },
+    ],
+    riskManagement: [
+      {
+        control: 'Decommission DES & 3DES Immediately',
+        detail:
+          'Inventory all legacy databases, VPNs, and APIs using DES/3DES and migrate to AES-256-GCM or ChaCha20-Poly1305.',
+        standard: 'NIST SP 800-131A Rev. 2',
+      },
+      {
+        control: 'Disable Legacy Cipher Suites',
+        detail:
+          'Remove DES/3DES/CBC-only suites from TLS, SSH, and IPSec configurations to eliminate downgrade attacks.',
+        standard: 'TLS 1.3 / RFC 8446',
+      },
+      {
+        control: 'Use Authenticated Modes Only',
+        detail:
+          'Never deploy raw ECB or unauthenticated CBC; require AEAD (GCM / Poly1305) with unique IVs/nonces.',
+        standard: 'OWASP Crypto Cheat Sheet',
+      },
+      {
+        control: 'Automated Crypto-Agility Audits',
+        detail:
+          'Run continuous repository and TLS scanners to catch hardcoded DES/TripleDES imports before release.',
+        standard: 'CWE-327 / PCI-DSS 4.0',
+      },
+    ],
+    idps: {
+      overview:
+        'Modern IDPS and TLS inspection gateways actively detect and block deprecated DES/3DES cipher suites to prevent Sweet32 and protocol-downgrade attacks.',
+      detection: [
+        'Network IDS (Suricata/Zeek) parses TLS ClientHello/ServerHello handshakes and alerts immediately on DES/3DES cipher suite negotiation.',
+        'SIEM compliance dashboards track legacy Kerberos, SSH, or SNMP endpoints still issuing DES tickets.',
+        'SAST/SCA scanners alert on deprecated library calls (e.g., DES.new, Cipher.getInstance("DES")).',
+      ],
+      prevention: [
+        'IPS / reverse proxies reject TLS handshakes attempting DES/3DES fallback and enforce TLS 1.2/1.3 AEAD only.',
+        'Firewall & WAF policies block unauthenticated legacy traffic from entering regulated network segments.',
+        'Automated deployment gates block builds containing deprecated 56-bit block ciphers.',
+      ],
+      alertPattern:
+        'Zeek/Suricata Rule: tls.cipher matches /DES|3DES/ -> ALERT "Deprecated 64-bit Block Cipher (Sweet32 Risk)" & reset handshake.',
+    },
+    usageSummary: {
+      usage: [
+        '16-round Feistel block cipher transforming 64-bit blocks with 56 effective key bits.',
+        'Official U.S. encryption standard from 1977 until AES superseded it in 2001.',
+      ],
+      applications: [
+        'Historical banking ATMs, legacy payment terminals, and early enterprise VPNs.',
+        'Essential academic case study for Feistel networks, S-boxes, and key-schedule design.',
+      ],
+      limitations: [
+        '56-bit key is vulnerable to practical brute-force hardware attacks.',
+        '64-bit block limit causes birthday collisions (Sweet32) and fails modern compliance.',
+      ],
+    },
+    modernStatus: {
+      statusLabel: 'No — Deprecated (Replaced by AES)',
+      statusTone: 'none',
+      verdict:
+        'Single DES is completely retired and banned from modern security protocols (and 3DES is phasing out). However, its Feistel network design and S-box confusion/diffusion principles heavily influenced modern symmetric ciphers like Blowfish, Twofish, and Camellia.',
+      descendants: [
+        {
+          name: 'Triple DES (3DES / TDEA)',
+          relation:
+            'Transitional legacy wrapper applying DES three times (EDE); now deprecated in favor of AES.',
+        },
+        {
+          name: 'Blowfish, Twofish & Camellia',
+          relation:
+            'Adopted DES’s Feistel architecture while scaling up to 128–256-bit keys and safer block sizes.',
+        },
+        {
+          name: 'AES-256-GCM (FIPS 197)',
+          relation:
+            'Direct NIST successor replacing DES across banking, government, cloud, and TLS 1.3.',
+        },
+      ],
+    },
+    safety: {
+      verdict: 'Unsafe — Retired & Brute-Forceable',
+      tone: 'unsafe',
+      summary:
+        'DES is no longer safe for protecting any real data today. Its Feistel structure remains a classic engineering achievement to study, but all production systems must use AES-256-GCM or ChaCha20-Poly1305.',
+      safeFor: [
+        'Studying Feistel networks, subkey schedules, and S-box avalanche behavior.',
+        'Historical banking/cryptography coursework.',
+        'Academic round-by-round debugging and reverse-engineering labs.',
+      ],
+      unsafeFor: [
+        'Banking, healthcare, government, or commercial production traffic.',
+        'TLS, VPNs, password storage, or encrypted file archives.',
+        'Any system subject to PCI-DSS, HIPAA, SOC 2, or ISO 27001 audits.',
+      ],
+    },
+  },
+
+  'rsa-signature': {
+    riskRating: 'Low Risk (≥2048-bit PSS) / High (If Textbook)',
+    riskTone: 'conditional',
+    risksIntro:
+      'Properly padded RSA Digital Signatures (RSA-PSS with SHA-256 and 2048–3072-bit keys) remain secure today against classical attackers—but unpadded textbook math, small primes, weak hashes (MD5/SHA-1), and future quantum computers pose real risks.',
+    risks: [
+      {
+        title: 'Private Key Compromise (Impersonation)',
+        severity: 'Critical',
+        detail:
+          'Anyone stealing private exponent d can forge indistinguishable signatures on arbitrary documents, software updates, or TLS certificates.',
+      },
+      {
+        title: 'Unpadded Textbook Forgery',
+        severity: 'High',
+        detail:
+          'Raw RSA math without randomized PSS padding allows attackers to multiply signatures into new forged signatures.',
+      },
+      {
+        title: 'Weak Hash Collisions (MD5 / SHA-1)',
+        severity: 'High',
+        detail:
+          'Signing deprecated MD5 or SHA-1 digests lets attackers swap a benign file for malware bearing the identical hash.',
+      },
+      {
+        title: 'Quantum Harvest Threat (Shor’s Algorithm)',
+        severity: 'Medium',
+        detail:
+          'Large fault-tolerant quantum computers will eventually factor RSA moduli—requiring long-term post-quantum agility.',
+      },
+    ],
+    riskManagement: [
+      {
+        control: 'Use ≥2048/3072-Bit Keys + RSASSA-PSS',
+        detail:
+          'Enforce minimum 2048-bit (preferably 3072-bit) moduli with randomized PSS padding and SHA-256/SHA-384/SHA-3.',
+        standard: 'NIST SP 800-186 / FIPS 186-5',
+      },
+      {
+        control: 'Store Private Keys in HSM / KMS',
+        detail:
+          'Never store raw signing keys in Git repos or plaintext files; restrict signing operations inside hardware modules with strict RBAC.',
+        standard: 'FIPS 140-3 / ISO 27001',
+      },
+      {
+        control: 'Automated Certificate Rotation & Revocation',
+        detail:
+          'Maintain short-lived certificates, CRL/OCSP stapling, and rapid key-rotation runbooks in case of suspected compromise.',
+        standard: 'PKI Lifecycle Governance',
+      },
+      {
+        control: 'Post-Quantum Crypto-Agility Plan',
+        detail:
+          'Design protocols so RSA can transition smoothly to NIST FIPS 204 (ML-DSA / Dilithium) hybrid signatures.',
+        standard: 'NIST PQC Roadmap',
+      },
+    ],
+    idps: {
+      overview:
+        'IDPS systems verify certificate chains, reject invalid/expired/tampered signatures, and detect suspicious signing-key access or forgery attempts across APIs and TLS traffic.',
+      detection: [
+        'TLS/PKI monitoring alerts on expired, self-signed, mismatched-CN, or SHA-1/MD5-signed certificates in network traffic.',
+        'API gateways & SIEM log bursts of HTTP 401/403 JWT RS256 signature verification failures (possible forgery or token tampering).',
+        'HSM/KMS audit logs flag off-hours signing spikes or unauthorized attempts to export private key material.',
+      ],
+      prevention: [
+        'IPS and reverse proxies immediately terminate connections presenting invalid or revoked digital signatures.',
+        'Code-signing gates and OS bootloaders refuse to execute unsigned or tampered binaries/firmware.',
+        'Secret-scanning CI/CD hooks block commits containing PEM private keys ("BEGIN RSA PRIVATE KEY").',
+      ],
+      alertPattern:
+        'Gateway/IDS Rule: JWT/X.509 RSA verify FAILED OR hash_alg IN (MD5, SHA1) -> DROP request & trigger SIEM tampering alert.',
+    },
+    usageSummary: {
+      usage: [
+        'Asymmetric signature scheme: sign digest with private key d, verify with public key (e, n).',
+        'Provides authenticity, integrity, and non-repudiation without sharing secrets.',
+      ],
+      applications: [
+        'HTTPS/TLS X.509 certificates, OS/software code signing, SSH auth, and JWT (RS256) tokens.',
+        'Legally binding e-signatures, email S/MIME, and firmware Secure Boot.',
+      ],
+      limitations: [
+        'Small textbook primes and unpadded formulas are strictly educational—not secure.',
+        'Larger signatures and slower signing than Ed25519; long-term quantum vulnerability.',
+      ],
+    },
+    modernStatus: {
+      statusLabel: 'Yes — Active Global Standard',
+      statusTone: 'active',
+      verdict:
+        'RSA Digital Signatures (at 2048–4096 bits with SHA-256+ and PSS/PKCS#1 v1.5 padding) ARE actively used worldwide today across HTTPS, code signing, JWTs, and enterprise PKI—while modern systems increasingly also pair or transition toward Ed25519 and post-quantum ML-DSA.',
+      descendants: [
+        {
+          name: 'RSASSA-PSS (FIPS 186-5 / TLS 1.3)',
+          relation:
+            'Randomized, provably secure padding wrapper replacing textbook RSA in modern web and enterprise standards.',
+        },
+        {
+          name: 'ECDSA / Ed25519',
+          relation:
+            'Elliptic-curve successors delivering equivalent security with much smaller, faster signatures.',
+        },
+        {
+          name: 'ML-DSA / Dilithium (FIPS 204)',
+          relation:
+            'NIST post-quantum lattice signature standard designed to replace RSA against future quantum computers.',
+        },
+      ],
+    },
+    safety: {
+      verdict: 'Safe When Properly Padded (≥2048-bit + SHA-256)',
+      tone: 'conditional',
+      summary:
+        'Production RSA-PSS (2048–3072+ bit with SHA-256/SHA-3) is safe and trusted globally today. However, the tiny educational primes (e.g., p=61, q=53) and FNV-1a hash shown in this interactive lab are strictly for learning math—never for real signing.',
+      safeFor: [
+        'Learning asymmetric keys, modular exponentiation, and tamper detection.',
+        'Production TLS, code signing, and APIs when using 2048+ bit RSA-PSS + SHA-256.',
+        'Teaching why public verification differs from private signing.',
+      ],
+      unsafeFor: [
+        'Using small classroom primes (n < 2048 bits) in real apps.',
+        'Unpadded textbook RSA or deprecated MD5/SHA-1 digests.',
+        'Committing raw private keys to client code or public repositories.',
       ],
     },
   },

@@ -6,6 +6,10 @@ import type {
   CipherTheoryData,
 } from '../types/cipher';
 import type { PythonFunctionTab } from '../components/PythonSyntaxCodeBlock';
+import {
+  ADVANCED_CIPHER_CONFIGS,
+  NEW_CIPHERS_METADATA,
+} from './advancedCipherContent';
 
 export const ALL_CIPHERS_METADATA: CipherMetadata[] = [
   {
@@ -22,12 +26,12 @@ export const ALL_CIPHERS_METADATA: CipherMetadata[] = [
   {
     id: 'hill',
     name: 'Hill Cipher',
-    shortName: 'Hill (2×2)',
+    shortName: 'Hill (2×2 / 3×3)',
     category: 'Polygraphic Linear Algebra',
-    keySummary: '2×2 Invertible Matrix mod 26',
+    keySummary: '2×2 or 3×3 Invertible Matrix mod 26',
     securityBadge: 'Low (Known-Plaintext) · Block Diffusion',
     description:
-      'Encrypts letter pairs as 2D vectors multiplied by a modular key matrix and decrypts via its modular inverse.',
+      'Encrypts letter pairs (2×2) or triples (3×3) as vectors multiplied by a modular key matrix and decrypts via its modular inverse.',
     accentColor: 'amber',
   },
   {
@@ -85,6 +89,7 @@ export const ALL_CIPHERS_METADATA: CipherMetadata[] = [
       'Performs bitwise exclusive-OR between ASCII bytes and a key, displaying binary bit flips and hexadecimal ciphertext.',
     accentColor: 'rose',
   },
+  ...NEW_CIPHERS_METADATA,
 ];
 
 export interface GenericCipherConfig {
@@ -115,6 +120,7 @@ export const GENERIC_CIPHER_CONFIGS: Record<
   Exclude<CipherId, 'double-columnar'>,
   GenericCipherConfig
 > = {
+  ...ADVANCED_CIPHER_CONFIGS,
   // ==========================================================================
   // 1. CAESAR CIPHER
   // ==========================================================================
@@ -399,12 +405,12 @@ if __name__ == "__main__":
   hill: {
     id: 'hill',
     name: 'Hill Cipher',
-    tagline: 'Polygraphic Substitution · 2×2 Linear Algebra Modulo 26',
+    tagline: 'Polygraphic Substitution · 2×2 & 3×3 Linear Algebra Modulo 26',
     heroTitleStart: 'Visualize',
     heroTitleHighlight: 'Hill Cipher',
     heroTitleEnd: 'Matrix Encryption',
     heroDescription:
-      'Multiply 2-letter plaintext vectors by an invertible 2×2 key matrix modulo 26, inspect the modular inverse K⁻¹, and trace every digraph transformation.',
+      'Multiply 2-letter digraphs (2×2) or 3-letter trigraphs (3×3) by an invertible key matrix modulo 26, inspect the adjugate inverse K⁻¹, and trace every dot product.',
     presets: [
       {
         id: 'hill-help',
@@ -415,52 +421,85 @@ if __name__ == "__main__":
       },
       {
         id: 'hill-short',
-        label: 'SHORT MESSAGE',
+        label: 'SHORT MESSAGE (2×2)',
         subtitle: 'Matrix [[5,8],[17,3]] · det=9',
         text: 'SHORT MESSAGE',
         hillMatrix: [5, 8, 17, 3],
       },
       {
         id: 'hill-cipher',
-        label: 'LINEAR ALGEBRA',
+        label: 'LINEAR ALGEBRA (2×2)',
         subtitle: 'Matrix [[9,4],[5,7]] · det=17',
         text: 'LINEAR ALGEBRA',
         hillMatrix: [9, 4, 5, 7],
       },
+      {
+        id: 'hill-act-3x3',
+        label: 'ACT (Classic 3×3)',
+        subtitle: 'GYBNQKURP · det mod 26 = 25',
+        text: 'ACT',
+        hillMatrix: [6, 24, 1, 13, 16, 10, 20, 17, 15],
+      },
+      {
+        id: 'hill-paymore-3x3',
+        label: 'PAYMOREMONEY (3×3)',
+        subtitle: '[[17,17,5],[21,18,21],[2,2,19]] · det=23',
+        text: 'PAYMOREMONEY',
+        hillMatrix: [17, 17, 5, 21, 18, 21, 2, 2, 19],
+      },
     ],
     pythonFileName: 'hill_cipher.py',
     pythonSubtitle:
-      'Pure Python 2×2 Hill cipher computing modular determinants, modular inverses, and digraph matrix multiplication mod 26.',
+      'Pure Python 2×2 & 3×3 Hill cipher computing modular determinants, cofactor adjugate inverses, and vector multiplication mod 26.',
     pythonCode: `def mod_inv_26(a: int) -> int:
     a = a % 26
     for x in range(1, 26):
         if (a * x) % 26 == 1:
             return x
-    raise ValueError("Matrix determinant is not coprime to 26")
+    raise ValueError("Determinant is not coprime to 26")
+
+
+def matrix_det_inv_26(key: list[list[int]]) -> tuple[int, list[list[int]]]:
+    n = len(key)
+    if n == 2:
+        (a, b), (c, d) = key
+        det = (a * d - b * c) % 26
+        inv_det = mod_inv_26(det)
+        adj = [[d, -b], [-c, a]]
+    else:  # 3x3 key matrix
+        (a, b, c), (d, e, f), (g, h, i) = key
+        det = (
+            a * (e * i - f * h)
+            - b * (d * i - f * g)
+            + c * (d * h - e * g)
+        ) % 26
+        inv_det = mod_inv_26(det)
+        adj = [
+            [e * i - f * h, -(b * i - c * h), b * f - c * e],
+            [-(d * i - f * g), a * i - c * g, -(a * f - c * d)],
+            [d * h - e * g, -(a * h - b * g), a * e - b * d],
+        ]
+    inv_key = [[(inv_det * val) % 26 for val in row] for row in adj]
+    return det, inv_key
 
 
 def hill_encrypt(text: str, key: list[list[int]]) -> str:
+    n = len(key)
     clean = "".join(ch for ch in text.upper() if ch.isalpha())
-    if len(clean) % 2 == 1:
-        clean += "X"
+    if len(clean) % n != 0:
+        clean += "X" * (n - len(clean) % n)
 
     out = []
-    for i in range(0, len(clean), 2):
-        v0 = ord(clean[i]) - 65
-        v1 = ord(clean[i + 1]) - 65
-        c0 = (key[0][0] * v0 + key[0][1] * v1) % 26
-        c1 = (key[1][0] * v0 + key[1][1] * v1) % 26
-        out.append(chr(c0 + 65) + chr(c1 + 65))
+    for i in range(0, len(clean), n):
+        vec = [ord(clean[i + k]) - 65 for k in range(n)]
+        for r in range(n):
+            val = sum(key[r][c] * vec[c] for c in range(n)) % 26
+            out.append(chr(val + 65))
     return "".join(out)
 
 
 def hill_decrypt(cipher: str, key: list[list[int]]) -> str:
-    det = (key[0][0] * key[1][1] - key[0][1] * key[1][0]) % 26
-    inv_det = mod_inv_26(det)
-    inv_key = [
-        [(inv_det * key[1][1]) % 26, (inv_det * -key[0][1]) % 26],
-        [(inv_det * -key[1][0]) % 26, (inv_det * key[0][0]) % 26],
-    ]
+    _, inv_key = matrix_det_inv_26(key)
     return hill_encrypt(cipher, inv_key)`,
     pythonTabs: [
       {
@@ -468,7 +507,7 @@ def hill_decrypt(cipher: str, key: list[list[int]]) -> str:
         label: 'All Functions',
         range: null,
         explanation:
-          'Complete 2×2 Hill cipher module verifying determinant invertibility mod 26, padding odd lengths with X, and decrypting via the adjugate matrix.',
+          'Complete 2×2 and 3×3 Hill cipher module verifying determinant invertibility mod 26, padding incomplete blocks with X, and decrypting via the cofactor adjugate inverse.',
       },
       {
         id: 'modinv',
@@ -478,43 +517,50 @@ def hill_decrypt(cipher: str, key: list[list[int]]) -> str:
           'Finds x such that (det * x) % 26 == 1; only succeeds when det mod 26 is odd and not 13.',
       },
       {
+        id: 'inverse',
+        label: 'matrix_det_inv_26()',
+        range: [9, 30],
+        explanation:
+          'Computes det(K) mod 26 and the transposed cofactor matrix (adjugate) for either a 2×2 or 3×3 key matrix.',
+      },
+      {
         id: 'encrypt',
         label: 'hill_encrypt()',
-        range: [9, 21],
+        range: [33, 45],
         explanation:
-          'Pairs letters into 2-element vectors and multiplies each vector by key modulo 26.',
+          'Groups letters into 2- or 3-element column vectors and multiplies each vector by K modulo 26.',
       },
       {
         id: 'decrypt',
         label: 'hill_decrypt()',
-        range: [24, 31],
+        range: [48, 50],
         explanation:
-          'Constructs K⁻¹ = det⁻¹ · adj(K) mod 26 and reuses the exact same matrix multiplication loop.',
+          'Computes K⁻¹ = det⁻¹ · adj(K) mod 26 and reuses the exact same matrix multiplication loop.',
       },
     ],
     pythonFooterNote:
-      'A 2×2 matrix is valid for Hill Cipher decryption only if gcd(ad − bc, 26) = 1 (det mod 26 ∈ {1,3,5,7,9,11,15,17,19,21,23,25}).',
+      'Both 2×2 and 3×3 matrices are valid for Hill Cipher decryption only when gcd(det(K), 26) = 1 (det mod 26 ∈ {1,3,5,7,9,11,15,17,19,21,23,25}).',
     guideSteps: [
       {
         kicker: '01. Invertible Key',
-        title: 'Verify det(K) Coprime to 26',
-        body: 'Compute ad − bc mod 26. If it is divisible by 2 or 13, no inverse matrix exists and decryption is impossible.',
+        title: 'Choose 2×2 or 3×3 Key',
+        body: 'Verify det(K) mod 26 is coprime to 26 (odd and not 13). Otherwise no inverse matrix exists and decryption is impossible.',
         highlight: true,
       },
       {
-        kicker: '02. Digraph Vectors',
-        title: 'Group Into 2-Letter Blocks',
-        body: 'Clean input to A–Z, pad an odd trailing character with X, and convert each pair into a column vector [p0, p1].',
+        kicker: '02. Block Vectors',
+        title: 'Group Into Pairs or Triples',
+        body: 'Clean input to A–Z, pad the final block with X to match 2 or 3 letters, and convert each block into a column vector.',
       },
       {
         kicker: '03. Matrix Multiply',
         title: 'Compute K × P mod 26',
-        body: 'Each output letter depends on both input letters in the pair—providing real polygraphic diffusion across the block.',
+        body: 'Each output letter mixes all 2 or 3 input letters in its block—3×3 matrices deliver stronger polygraphic diffusion.',
       },
       {
         kicker: '04. Adjugate Inverse',
         title: 'Decrypt Using K⁻¹ mod 26',
-        body: 'Swap diagonal entries, negate off-diagonals, multiply by det⁻¹ mod 26, and multiply ciphertext vectors.',
+        body: 'Build the transposed cofactor matrix adj(K), scale by det⁻¹ mod 26, and multiply every ciphertext block vector.',
       },
     ],
     theory: {
@@ -662,12 +708,30 @@ def hill_decrypt(cipher: str, key: list[list[int]]) -> str:
       },
       {
         id: 'hill-3',
-        title: '03. Alternate Key Matrix',
+        title: '03. Alternate 2×2 Key Matrix',
         mode: 'encrypt',
         prompt: 'Encrypt "CODE" using Key Matrix [[5, 8], [17, 3]] (mod 26).',
         inputText: 'CODE',
         hillMatrix: [5, 8, 17, 3],
         hint: 'CO=[2,14] -> [122, 76] mod 26 = [18, 24] = SY. DE=[3,4] -> VL.',
+      },
+      {
+        id: 'hill-4',
+        title: '04. Classic 3×3 Encrypt',
+        mode: 'encrypt',
+        prompt: 'Encrypt "ACT" using 3×3 Key Matrix [[6, 24, 1], [13, 16, 10], [20, 17, 15]] (GYBNQKURP).',
+        inputText: 'ACT',
+        hillMatrix: [6, 24, 1, 13, 16, 10, 20, 17, 15],
+        hint: 'ACT = [0, 2, 19]ᵀ. Multiply each row by [0, 2, 19]ᵀ mod 26 -> [15, 14, 7] = POH.',
+      },
+      {
+        id: 'hill-5',
+        title: '05. Textbook 3×3 Decrypt',
+        mode: 'decrypt',
+        prompt: 'Decrypt "LNSHDLEWMTRW" using 3×3 Key Matrix [[17, 17, 5], [21, 18, 21], [2, 2, 19]].',
+        inputText: 'LNSHDLEWMTRW',
+        hillMatrix: [17, 17, 5, 21, 18, 21, 2, 2, 19],
+        hint: 'det(K) ≡ 23 (mod 26), det⁻¹ = 17, K⁻¹ = [[4,9,15],[15,17,6],[24,0,17]]. Recovers PAYMOREMONEY.',
       },
     ],
   },
